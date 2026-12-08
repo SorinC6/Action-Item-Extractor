@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try Meeting Follow-up with sample meeting notes. Review extracted tasks and see a follow-up drafted with Gemma 4.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Meeting Follow-up · Interactive demo</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./demo/browser.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <span class="brand">
+        <span class="brand-mark" aria-hidden="true">✓</span>
+        Meeting Follow-up
+      </span>
+      <a class="source-link" href="https://github.com/SorinC6/Action-Item-Extractor" target="_blank" rel="noopener noreferrer">GitHub source</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <header class="intro">
+      <h1>Meeting action items</h1>
+      <p>Turn sample notes into a reviewed checklist and a follow-up you can share.</p>
+      <noscript><p>Enable JavaScript to run the local extraction demo.</p></noscript>
+    </header>
+
+    <div class="workspace">
+      <section class="panel source-panel" aria-labelledby="sample-heading">
+        <h2 id="sample-heading">Sample meeting notes</h2>
+        <div class="sample-control">
+          <label for="sample-picker">Choose a meeting</label>
+          <select id="sample-picker"></select>
+        </div>
+        <pre id="source-notes" tabindex="0" aria-label="Original sample notes"></pre>
+        <div class="source-actions">
+          <p>Extraction runs in your browser. Edits stay in this tab.</p>
+          <button class="button button-primary" id="extract-button" type="button">Extract action items</button>
+        </div>
+      </section>
+
+      <div class="review-slot">
+        <section class="panel review-placeholder" aria-labelledby="workflow-heading">
+          <h2 id="workflow-heading">From notes to follow-up</h2>
+          <p>Extract tasks from a sample meeting, then check each suggestion against its source quote. Edit the checklist before viewing the follow-up draft.</p>
+          <p>The demo uses built-in sample notes and replays a draft generated with Gemma 4 E4B. You can try it without an account.</p>
+        </section>
+
+        <section class="panel" id="review-panel" aria-labelledby="review-heading" hidden>
+          <h2 id="review-heading" tabindex="-1">Review action items</h2>
+          <form id="review-form">
+            <div class="review-tasks" id="review-tasks"></div>
+            <div class="review-actions">
+              <button class="button button-secondary" id="add-task" type="button">Add task</button>
+              <button class="button button-primary" id="save-checklist" type="submit">Save checklist &amp; view follow-up</button>
+            </div>
+          </form>
+        </section>
+        <p id="review-status" class="status" role="status"></p>
+      </div>
+    </div>
+
+    <section class="panel follow-up" id="follow-up-panel" aria-labelledby="follow-up-heading" hidden>
+      <div class="follow-up-header">
+        <div>
+          <h2 id="follow-up-heading" tabindex="-1">Follow-up draft</h2>
+          <p>Recorded AI draft from Gemma 4 E4B. The checklist below reflects your edits.</p>
+        </div>
+        <button class="button button-secondary" id="copy-draft" type="button">Copy draft</button>
+      </div>
+
+      <div class="draft-message">
+        <h3 id="draft-subject"></h3>
+        <p id="draft-introduction"></p>
+        <div class="draft-content">
+          <section aria-labelledby="draft-items-heading">
+            <h4 id="draft-items-heading">Open action items</h4>
+            <ul id="draft-items"></ul>
+          </section>
+          <section id="draft-questions" aria-labelledby="draft-questions-heading" hidden>
+            <h4 id="draft-questions-heading">Clarification questions</h4>
+            <ul id="question-list"></ul>
+          </section>
+        </div>
+      </div>
+      <p id="copy-status" class="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
