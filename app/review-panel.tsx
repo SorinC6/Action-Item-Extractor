@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  MAX_TASK_FIELD_LENGTH,
-  MAX_TASK_TITLE_LENGTH,
   MAX_TASKS,
+  REVIEW_FIELDS,
+  reviewFieldError,
   type ExtractedItem,
 } from "../lib/contracts";
 
@@ -23,10 +23,22 @@ type Props = {
   onSave: () => void;
 };
 
+const supportingFields = [
+  { field: "owner", label: "Owner", placeholder: "Unassigned" },
+  { field: "due", label: "Deadline", placeholder: "No due date" },
+] as const;
+
+function fieldId(id: string, field: keyof ExtractedItem) {
+  return `review-${field}-${id}`;
+}
+
 export default function ReviewPanel({ text, tasks, saving, error, onChange, onBack, onSave }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const titleFields = useRef(new Map<string, HTMLInputElement>());
+  const titleFields = useRef(new Map<string, HTMLTextAreaElement>());
+  const [saveAttempted, setSaveAttempted] = useState(false);
+
+  const invalidTask = tasks.find((task) => REVIEW_FIELDS.some((field) => reviewFieldError(field, task[field])));
 
   useEffect(() => {
     heading.current?.focus();
@@ -53,6 +65,11 @@ export default function ReviewPanel({ text, tasks, saving, error, onChange, onBa
     });
   }
 
+  function visibleError(task: ReviewTask, field: keyof ExtractedItem) {
+    const value = task[field];
+    return saveAttempted || value?.trim() ? reviewFieldError(field, value) : "";
+  }
+
   return (
     <section className="panel review-panel" aria-labelledby="review-heading">
       <div className="panel-heading">
@@ -63,67 +80,88 @@ export default function ReviewPanel({ text, tasks, saving, error, onChange, onBa
         <p>{text}</p>
       </details>
 
-      <form onSubmit={(event) => {
+      <form noValidate onSubmit={(event) => {
         event.preventDefault();
+        if (saving) return;
+        if (invalidTask) {
+          setSaveAttempted(true);
+          const invalidField = REVIEW_FIELDS.find((field) => reviewFieldError(field, invalidTask[field]));
+          if (invalidField) {
+            requestAnimationFrame(() => document.getElementById(fieldId(invalidTask.id, invalidField))?.focus());
+          }
+          return;
+        }
         onSave();
       }}>
+        {saveAttempted && invalidTask && <p className="message error review-validation" role="alert">Fix the highlighted fields before saving.</p>}
         {tasks.length === 0 && <p className="review-empty">No tasks to review. Add a task or save the notes on their own.</p>}
         <div className="review-tasks">
-          {tasks.map((task, index) => (
-            <fieldset key={task.id} className="review-task" disabled={saving}>
-              <legend>Task {index + 1}</legend>
-              <div className="review-task-header">
-                <label htmlFor={`review-title-${task.id}`}>Task title</label>
-                <button
-                  type="button"
-                  className="text-button review-remove"
-                  aria-label={`Remove task ${index + 1}`}
-                  onClick={() => removeTask(task.id)}
-                >
-                  Remove
-                </button>
-              </div>
-              <input
-                id={`review-title-${task.id}`}
-                ref={(input) => {
-                  if (input) titleFields.current.set(task.id, input);
-                  else titleFields.current.delete(task.id);
-                }}
-                required
-                maxLength={MAX_TASK_TITLE_LENGTH}
-                value={task.title}
-                onChange={(event) => editTask(task.id, "title", event.target.value)}
-              />
-              <div className="review-fields">
-                <label>
-                  Owner
-                  <input
-                    value={task.owner ?? ""}
-                    placeholder="Unassigned"
-                    maxLength={MAX_TASK_FIELD_LENGTH}
-                    onChange={(event) => editTask(task.id, "owner", event.target.value)}
+          {tasks.map((task, index) => {
+            const titleId = fieldId(task.id, "title");
+            const titleError = visibleError(task, "title");
+            return (
+              <fieldset key={task.id} className="review-task" disabled={saving}>
+                <legend>Task {index + 1}</legend>
+                <div className="review-task-header">
+                  <label htmlFor={titleId}>Task title</label>
+                  <button
+                    type="button"
+                    className="text-button review-remove"
+                    aria-label={`Remove task ${index + 1}`}
+                    onClick={() => removeTask(task.id)}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div className="review-title-editor">
+                  <textarea
+                    id={titleId}
+                    ref={(input) => {
+                      if (input) titleFields.current.set(task.id, input);
+                      else titleFields.current.delete(task.id);
+                    }}
+                    rows={1}
+                    required
+                    value={task.title}
+                    placeholder="Describe the action"
+                    aria-invalid={Boolean(titleError) || undefined}
+                    aria-describedby={titleError ? `${titleId}-error` : undefined}
+                    onChange={(event) => editTask(task.id, "title", event.target.value)}
                   />
-                </label>
-                <label>
-                  Deadline
-                  <input
-                    value={task.due ?? ""}
-                    placeholder="No due date"
-                    maxLength={MAX_TASK_FIELD_LENGTH}
-                    onChange={(event) => editTask(task.id, "due", event.target.value)}
-                  />
-                </label>
-              </div>
-              {task.sourceQuote === null ? (
-                <p className="review-source-label">Added manually</p>
-              ) : (
-                <figure className="review-evidence">
-                  <figcaption className="review-source-label">Source quote</figcaption>
-                  <blockquote>{task.sourceQuote}</blockquote>
-                </figure>
-              )}
-            </fieldset>
-          ))}
+                  <span className="review-title-mirror" aria-hidden="true">{task.title} </span>
+                </div>
+                {titleError && <p id={`${titleId}-error`} className="review-field-error">{titleError}</p>}
+                <div className="review-fields">
+                  {supportingFields.map(({ field, label, placeholder }) => {
+                    const id = fieldId(task.id, field);
+                    const fieldError = visibleError(task, field);
+                    return (
+                      <div className="review-field" key={field}>
+                        <label htmlFor={id}>{label}</label>
+                        <input
+                          id={id}
+                          value={task[field] ?? ""}
+                          placeholder={placeholder}
+                          aria-invalid={Boolean(fieldError) || undefined}
+                          aria-describedby={fieldError ? `${id}-error` : undefined}
+                          onChange={(event) => editTask(task.id, field, event.target.value)}
+                        />
+                        {fieldError && <p id={`${id}-error`} className="review-field-error">{fieldError}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+                {task.sourceQuote === null ? (
+                  <p className="review-source-label">Added manually</p>
+                ) : (
+                  <figure className="review-evidence">
+                    <figcaption className="review-source-label">Source quote</figcaption>
+                    <blockquote>{task.sourceQuote}</blockquote>
+                  </figure>
+                )}
+              </fieldset>
+            );
+          })}
         </div>
 
         <div className="review-add">

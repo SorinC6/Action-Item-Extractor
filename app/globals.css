@@ -383,11 +383,13 @@ p {
   background: var(--error-background);
 }
 
-.review-task input {
+.review-task input,
+.review-title-editor textarea,
+.review-title-mirror {
   display: block;
   width: 100%;
+  min-width: 0;
   min-height: 38px;
-  margin-top: 4px;
   padding: 7px 9px;
   border: 1px solid var(--line-strong);
   border-radius: 7px;
@@ -396,15 +398,58 @@ p {
   font: 400 14px/1.45 var(--sans);
 }
 
+.review-task input,
+.review-title-editor {
+  margin-top: 4px;
+}
+
+.review-title-editor {
+  display: grid;
+}
+
+.review-title-editor textarea,
+.review-title-mirror {
+  grid-area: 1 / 1;
+  max-height: 24rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.review-title-editor textarea {
+  resize: none;
+}
+
+.review-title-mirror {
+  visibility: hidden;
+}
+
 .review-task input:focus-visible,
+.review-title-editor textarea:focus-visible,
 .review-original summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.review-task input::placeholder {
+.review-task input::placeholder,
+.review-title-editor textarea::placeholder {
   color: var(--subtle);
   opacity: 1;
+}
+
+.review-task [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.review-field-error {
+  margin-top: 4px;
+  color: var(--error);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.review-validation {
+  margin: 0 0 12px;
 }
 
 .review-fields {

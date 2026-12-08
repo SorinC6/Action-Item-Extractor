@@ -9,6 +9,20 @@ export type ExtractedItem = {
   due: string | null;
 };
 
+export const REVIEW_FIELDS = ["title", "owner", "due"] as const;
+
+export function reviewFieldError(field: keyof ExtractedItem, value: string | null): string {
+  const length = value?.trim().length ?? 0;
+  if (field === "title") {
+    if (length === 0) return "Enter a task title.";
+    return length > MAX_TASK_TITLE_LENGTH ? `Use ${MAX_TASK_TITLE_LENGTH} characters or fewer for the title.` : "";
+  }
+  if (length <= MAX_TASK_FIELD_LENGTH) return "";
+  return field === "owner"
+    ? `Use ${MAX_TASK_FIELD_LENGTH} characters or fewer for the owner.`
+    : `Use ${MAX_TASK_FIELD_LENGTH} characters or fewer for the deadline.`;
+}
+
 export type SuggestedItem = ExtractedItem & {
   sourceQuote: string;
 };

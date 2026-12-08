@@ -31,10 +31,10 @@
     <div class="workspace">
       <section class="panel source-panel" aria-labelledby="sample-heading">
         <h2 id="sample-heading">Sample meeting notes</h2>
-        <div class="sample-control">
-          <label for="sample-picker">Choose a meeting</label>
-          <select id="sample-picker"></select>
-        </div>
+        <fieldset class="sample-control">
+          <legend>Choose a meeting</legend>
+          <div class="sample-options" id="sample-picker"></div>
+        </fieldset>
         <pre id="source-notes" tabindex="0" aria-label="Original sample notes"></pre>
         <div class="source-actions">
           <p>Extraction runs in your browser. Edits stay in this tab.</p>
@@ -51,7 +51,8 @@
 
         <section class="panel" id="review-panel" aria-labelledby="review-heading" hidden>
           <h2 id="review-heading" tabindex="-1">Review action items</h2>
-          <form id="review-form">
+          <form id="review-form" novalidate>
+            <p class="review-errors" id="review-errors" role="alert" hidden></p>
             <div class="review-tasks" id="review-tasks"></div>
             <div class="review-actions">
               <button class="button button-secondary" id="add-task" type="button">Add task</button>

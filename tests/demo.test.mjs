@@ -5,6 +5,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildDemoFollowUp } from "../dist/demo/demo/draft.js";
 import { samples } from "../dist/demo/demo/samples.js";
+import {
+  MAX_TASK_FIELD_LENGTH,
+  MAX_TASK_TITLE_LENGTH,
+  reviewFieldError,
+} from "../dist/demo/lib/contracts.js";
 import { previewLocalItems } from "../dist/demo/lib/local-extraction.js";
 
 const bundle = fileURLToPath(new URL("../dist/demo", import.meta.url));
@@ -43,6 +48,18 @@ test("the public bundle contains portable assets and no app backend files", () =
       assert.ok(files.includes(relative(bundle, resolve(bundle, dirname(file), path))),
         `Module import in ${file} must resolve to a published file: ${path}`);
     }
+  }
+});
+
+test("review rejects blank titles and respects both saved field limits", () => {
+  assert.equal(reviewFieldError("title", "   \n "), "Enter a task title.");
+  assert.equal(reviewFieldError("title", ` ${"x".repeat(MAX_TASK_TITLE_LENGTH)} `), "");
+  assert.match(reviewFieldError("title", "x".repeat(MAX_TASK_TITLE_LENGTH + 1)), /240 characters/);
+  for (const field of ["owner", "due"]) {
+    assert.equal(reviewFieldError(field, null), "");
+    assert.equal(reviewFieldError(field, "  "), "");
+    assert.equal(reviewFieldError(field, "x".repeat(MAX_TASK_FIELD_LENGTH)), "");
+    assert.match(reviewFieldError(field, "x".repeat(MAX_TASK_FIELD_LENGTH + 1)), /120 characters/);
   }
 });
 
