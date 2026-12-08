@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { test } from "node:test";
+import { saveExtraction } from "../lib/db.ts";
+import { claimFollowUp, completeFollowUp, enqueueFollowUp, failFollowUp, readFollowUp } from "../lib/follow-up-store.ts";
+import { completionBody, startProvider } from "./provider-fixture.mjs";
+import { startApp } from "./production-app.mjs";
+
+test("a stale worker cannot overwrite the recovered job", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "follow-up-lease-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  process.env.DATABASE_PATH = join(temp, "lease.sqlite");
+  const note = saveExtraction("Example", [{ title: "Check exports", owner: null, due: null }]);
+  const start = Date.now() + 100;
+
+  const queued = enqueueFollowUp(note.id);
+  assert.equal(enqueueFollowUp(note.id).id, queued.id, "active enqueue should be idempotent");
+  const first = claimFollowUp(start);
+  assert.equal(first.id, queued.id);
+  assert.equal(claimFollowUp(start + 10_000), null);
+
+  const second = claimFollowUp(start + 31_000);
+  assert.equal(second.id, first.id);
+  assert.notEqual(second.token, first.token);
+  assert.equal(second.attempts, 2);
+  const draft = { subject: "Follow-up", introduction: "Here is the list.", questions: [], items: second.items };
+  assert.equal(completeFollowUp(first, draft, start + 31_000), false);
+  assert.equal(failFollowUp(second, "Temporary error", true, start + 31_000), true);
+  assert.equal(readFollowUp(note.id).status, "queued");
+  assert.equal(claimFollowUp(start + 32_000), null);
+
+  const third = claimFollowUp(start + 33_000);
+  assert.equal(third.attempts, 3);
+  assert.equal(claimFollowUp(start + 64_000), null);
+  assert.equal(readFollowUp(note.id).status, "failed");
+  assert.equal(completeFollowUp(third, draft, start + 65_000), false);
+  assert.notEqual(enqueueFollowUp(note.id).id, queued.id);
+});
+
+test("production app and worker handle retries, verified citations and private notes", { timeout: 35_000 }, async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "follow-up-api-"));
+  const database = join(temp, "workflow.sqlite");
+  const provider = await startProvider();
+  let worker;
+  let workerClosed;
+  let app;
+  t.after(async () => {
+    worker?.kill("SIGTERM");
+    await Promise.all([workerClosed, app?.stop(), provider.close()]);
+    await rm(temp, { recursive: true, force: true });
+  });
+
+  async function request(path, status, options) {
+    const response = await fetch(app.url + path, { ...options, signal: AbortSignal.timeout(5_000) });
+    const text = await response.text();
+    assert.equal(response.status, status, text);
+    return JSON.parse(text);
+  }
+
+  async function eventually(path, ready) {
+    const deadline = Date.now() + 6_000;
+    while (Date.now() < deadline) {
+      const { followUp } = await request(path, 200);
+      if (ready(followUp)) return followUp;
+      await delay(50);
+    }
+    assert.fail("Follow-up did not reach the expected status");
+  }
+
+  const modelEnv = { LLM_BASE_URL: provider.baseUrl, LLM_MODEL: "fixture-model", LLM_API_KEY: "fixture-key" };
+  app = await startApp(database, modelEnv);
+  const { note } = await request("/notes/extract", 201, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "Confidential discussion: ARR figures.\n- Ana will check exports.\n- Ben will send the PDF by Friday." }),
+  });
+  assert.equal(provider.requests.length, 0);
+  assert.equal(note.items.length, 2);
+  const [open, closed] = note.items;
+  await request(`/api/items/${closed.id}`, 200, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: '{"done":true}',
+  });
+
+  const path = `/api/notes/${note.id}/follow-up`;
+  const queueOptions = { method: "POST", headers: { "x-follow-up-intent": "draft" } };
+  await request(path, 403, { method: "POST" });
+  assert.equal((await request(path, 200)).followUp, null);
+  const { followUp: queued } = await request(path, 202, queueOptions);
+  assert.equal(queued.status, "queued");
+  assert.equal((await request(path, 202, queueOptions)).followUp.id, queued.id);
+  assert.equal(provider.requests.length, 0);
+
+  await app.stop();
+  app = await startApp(database, modelEnv);
+  assert.equal((await request(path, 200)).followUp.id, queued.id);
+  provider.reply({ status: 503, body: "{}" });
+  worker = spawn(process.execPath, ["scripts/follow-up-worker.mjs"], {
+    cwd: new URL("../", import.meta.url),
+    env: { ...process.env, ...modelEnv, DATABASE_PATH: database },
+    stdio: "ignore",
+  });
+  workerClosed = once(worker, "exit");
+
+  await eventually(path, (job) => job.status === "queued" && job.attempts === 1);
+  const good = {
+    subject: "Meeting follow-up",
+    introduction: "Here are the open items.",
+    questions: [{ itemId: open.id, question: "When should the export check be done?" }],
+  };
+  provider.reply({ body: completionBody(JSON.stringify(good)) });
+  const result = await eventually(path, (job) => job.status === "ready");
+  const { id, title, owner, due } = open;
+  const source = { id, title, owner, due };
+  assert.equal(result.attempts, 2);
+  assert.deepEqual(result.draft, { ...good, items: [source] });
+  assert.equal(provider.requests.length, 2);
+  for (const { body } of provider.requests) {
+    assert.deepEqual(JSON.parse(body.messages.find(({ role }) => role === "user").content), [source]);
+    assert.doesNotMatch(JSON.stringify(body), /Confidential discussion|send the PDF/i);
+  }
+
+  const invalid = { ...good, questions: [{ itemId: closed.id, question: "Can this be confirmed?" }] };
+  provider.reply({ body: completionBody(JSON.stringify(invalid)) });
+  const { followUp: regenerated } = await request(path, 202, queueOptions);
+  assert.notEqual(regenerated.id, queued.id);
+  const failed = await eventually(path, (job) => job.status === "failed");
+  assert.equal(failed.attempts, 1);
+  assert.match(failed.error, /cited an unknown, complete, or repeated action item/);
+  assert.deepEqual(failed.draft, result.draft, "a failed refresh must preserve the previous draft");
+  assert.equal(provider.requests.length, 3);
+});
