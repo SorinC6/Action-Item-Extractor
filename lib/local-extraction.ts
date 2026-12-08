@@ -1,8 +1,12 @@
-import type { ExtractedItem } from "./contracts";
+import {
+  MAX_TASKS as MAX_ITEMS,
+  MAX_TASK_TITLE_LENGTH as MAX_TITLE_LENGTH,
+  MAX_TASK_FIELD_LENGTH as MAX_FIELD_LENGTH,
+  type ExtractedItem,
+  type SuggestedItem,
+} from "./contracts.ts";
 
-const MAX_ITEMS = 40;
-const MAX_TITLE_LENGTH = 240;
-const MAX_FIELD_LENGTH = 120;
+const SHORT_QUOTE_LENGTH = 320;
 const listMarker = /^(?:[-*+•]|\d+[.)])\s+/u;
 const actionLabel = /^(?:action(?: item)?|task|todo|next step|follow-up):\s*/iu;
 const assignment = /^(.+?)(?:\s*:\s*|\s+[—–-]\s+)(.+)$/u;
@@ -65,29 +69,36 @@ const dueDate = [
 ].join("|");
 const deadlineSuffix = new RegExp(` (by |before |(?:[—–|;] )?due:\\s*)(${dueDate})$`, "iu");
 
-function* noteLines(text: string): Generator<string> {
-  let pending = "";
+type NoteBlock = { text: string; start: number; end: number };
+
+function* noteLines(text: string): Generator<NoteBlock> {
+  let pending: NoteBlock | undefined;
   let fence: string | null = null;
+  let nextStart = 0;
   for (const rawLine of text.split(/\r?\n/u)) {
+    const start = nextStart;
+    const end = start + rawLine.length;
+    nextStart = end + (text.startsWith("\r\n", end) ? 2 : text[end] === "\n" ? 1 : 0);
     const line = rawLine.trim();
     const marker = /^(`{3,}|~{3,})/u.exec(line)?.[1];
     const wrapped = /^\s/u.test(rawLine) || (
-      !/[.!?]$/u.test(pending) && /^\p{Ll}/u.test(line) &&
-      (!actionVerb.test(line) || /\bto$/iu.test(pending))
+      pending && !/[.!?]$/u.test(pending.text) && /^\p{Ll}/u.test(line) &&
+      (!actionVerb.test(line) || /\bto$/iu.test(pending.text))
     );
     if (!fence && !marker && pending && line && wrapped && !listMarker.test(line) && !/^[>#]/u.test(line)) {
-      pending += ` ${line}`;
+      pending.text += ` ${line}`;
+      pending.end = end;
       continue;
     }
 
     if (pending) yield pending;
-    pending = "";
+    pending = undefined;
     if (marker && !fence) {
       fence = marker;
     } else if (marker && fence && line === marker && marker.startsWith(fence)) {
       fence = null;
-    } else if (!fence && !/^[>#]/u.test(line)) {
-      pending = line;
+    } else if (!fence && line && !/^[>#]/u.test(line)) {
+      pending = { text: line, start, end };
     }
   }
   if (pending) yield pending;
@@ -264,18 +275,31 @@ function splitPartiallyAssignedTask(previous: ExtractedItem, current: ExtractedI
   return [unassigned, assigned] as const;
 }
 
-function* blockItems(text: string): Generator<ExtractedItem> {
+type BlockItem = { item: ExtractedItem; start: number; end: number };
+
+function sameItem(item: ExtractedItem, comparison: ExtractedItem | undefined) {
+  return item.title === comparison?.title && item.owner === comparison.owner && item.due === comparison.due;
+}
+
+function* blockItems(text: string, narrowQuotes: boolean): Generator<BlockItem> {
   const tagged = actionLabel.test(text) ? null : speakerPrompt.exec(text);
   const speaker = tagged ? parseOwner(tagged[2].trim()) ?? null : null;
   const content = speaker && tagged ? tagged[3] : text;
+  const contentStart = text.length - content.length;
   const context: Context = { speaker, previousSentence: "", previousClause: "", topics: [] };
   let previousTopics: string[] = [];
+  let previousSentenceStart: number | undefined;
   let impliedOwner = tagged?.[1] ? null : speaker;
 
-  for (const sentence of content.match(sentencePattern) ?? []) {
+  for (const match of content.matchAll(sentencePattern)) {
+    const [sentence] = match;
+    const sentenceOffset = contentStart + match.index;
+    const sentenceStart = sentenceOffset + sentence.length - sentence.trimStart().length;
+    const sentenceEnd = sentenceOffset + sentence.trimEnd().length;
     const source = sentence.trim().replace(/[.!]+$/u, "");
     const topics: string[] = [];
-    let previousItem: ExtractedItem | undefined;
+    let previousItem: BlockItem | undefined;
+    let previousLocalClause = "";
     if (!source.endsWith("?") && !conditionLead.test(source)) {
       for (const clause of actionClauses(source)) {
         const reviewed = reviewedObject.exec(clause);
@@ -283,12 +307,28 @@ function* blockItems(text: string): Generator<ExtractedItem> {
           (reviewed && recentSpeaker(clause) && !/\b(?:and|or|on|at|before|by|with)\b/iu.test(reviewed[2]) ? reviewed[2] : null);
         if (topic) topics.push(topic);
         context.topics = [...topics, ...previousTopics];
-        let item = parseAction(clause, context, impliedOwner);
+        const item = parseAction(clause, context, impliedOwner);
+        let current: BlockItem | undefined;
+        if (item) {
+          let start = 0;
+          if (narrowQuotes && previousSentenceStart !== undefined) {
+            // Ask the same parser which context is needed before shortening a long quote.
+            const needsTurn = speaker === item.owner && speaker !== null &&
+              !sameItem(item, parseAction(clause, { ...context, speaker: null }, null));
+            const localContext = { ...context, previousSentence: "", previousClause: previousLocalClause, topics };
+            if (!needsTurn) start = sameItem(item, parseAction(clause, localContext, impliedOwner))
+              ? sentenceStart : previousSentenceStart;
+          }
+          current = { item, start, end: sentenceEnd };
+        }
         impliedOwner = null;
-        if (previousItem && item) [previousItem, item] = splitPartiallyAssignedTask(previousItem, item, clause);
+        if (previousItem && current) {
+          [previousItem.item, current.item] = splitPartiallyAssignedTask(previousItem.item, current.item, clause);
+        }
         if (previousItem) yield previousItem;
-        previousItem = item;
+        previousItem = current;
         context.previousClause = clause;
+        previousLocalClause = clause;
       }
       if (previousItem) yield previousItem;
     } else {
@@ -298,22 +338,54 @@ function* blockItems(text: string): Generator<ExtractedItem> {
     impliedOwner = null;
     context.previousSentence = source.endsWith("?") ? "" : source;
     previousTopics = topics;
+    previousSentenceStart = previousSentenceStart === undefined ? 0 : sentenceStart;
   }
 }
 
-export function extractLocalItems(text: string): ExtractedItem[] {
-  const items: ExtractedItem[] = [];
+function* localItems(text: string, withQuotes: boolean) {
   const seen = new Set<string>();
-  for (const line of noteLines(text)) {
-    const content = line.replace(listMarker, "").replace(/\s+/gu, " ");
-    if (/^\[[xX]\]\s/u.test(content)) continue;
-    for (const item of blockItems(content.replace(/^\[ \]\s+/u, ""))) {
+  for (const block of noteLines(text)) {
+    const normalized = block.text.replace(listMarker, "").replace(/\s+/gu, " ");
+    if (/^\[[xX]\]\s/u.test(normalized)) continue;
+    const content = normalized.replace(/^\[ \]\s+/u, "");
+    for (const candidate of blockItems(content, withQuotes && block.end - block.start > SHORT_QUOTE_LENGTH)) {
+      const { item } = candidate;
       const key = JSON.stringify([item.title, item.owner, item.due]).toLowerCase();
       if (seen.has(key)) continue;
-      items.push(item);
-      if (items.length === MAX_ITEMS) return items;
       seen.add(key);
+      yield { ...candidate, block, contentOffset: normalized.length - content.length };
+      if (seen.size === MAX_ITEMS) return;
     }
   }
-  return items;
+}
+
+function quoteFromSource(rawBlock: string, start: number, end: number, contentOffset: number) {
+  if (rawBlock.length <= SHORT_QUOTE_LENGTH) return rawBlock;
+
+  const trimmedStart = rawBlock.trimStart();
+  const rawContent = trimmedStart.replace(listMarker, "");
+  const rawPrefixLength = rawBlock.length - rawContent.length;
+
+  function rawOffset(offset: number) {
+    const normalizedOffset = contentOffset + offset;
+    let reduction = 0;
+    for (const space of rawContent.matchAll(/\s+/gu)) {
+      if (space.index - reduction >= normalizedOffset) break;
+      reduction += space[0].length - 1;
+    }
+    return rawPrefixLength + normalizedOffset + reduction;
+  }
+
+  return rawBlock.slice(start === 0 ? 0 : rawOffset(start), rawOffset(end));
+}
+
+export function extractLocalItems(text: string): ExtractedItem[] {
+  return Array.from(localItems(text, false), ({ item }) => item);
+}
+
+export function previewLocalItems(text: string): SuggestedItem[] {
+  return Array.from(localItems(text, true), ({ item, block, start, end, contentOffset }) => ({
+    ...item,
+    sourceQuote: quoteFromSource(text.slice(block.start, block.end), start, end, contentOffset),
+  }));
 }
