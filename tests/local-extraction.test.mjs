@@ -81,7 +81,7 @@ test("uses source order, deduplicates matching tasks and applies fixed limits", 
   assert.equal(extractLocalItems(`Write ${"a".repeat(234)}`)[0].title.length, 240);
 });
 
-test("extracts a conservative subset from the original rough notes", async () => {
+test("extracts follow-ups and preserves scoped owners and deadlines in rough notes", async () => {
   const [weeklySync, customerCall] = await Promise.all(
     ["weekly-sync.txt", "customer-call.txt"].map((file) =>
       readFile(new URL(`./fixtures/${file}`, import.meta.url), "utf8"),
@@ -89,11 +89,68 @@ test("extracts a conservative subset from the original rough notes", async () =>
   );
   assert.deepEqual(extractLocalItems(weeklySync), [
     { title: "Look at the retry logic", owner: "Ana", due: null },
-    { title: "Sort the laptop and the accounts", owner: null, due: null },
+    { title: "Read Q3 numbers", owner: "everyone", due: "before next week" },
+    { title: "Sort the laptop", owner: null, due: null },
+    { title: "Sort the accounts", owner: "Tomaz", due: null },
+    { title: "Follow up on copy from marketing", owner: "Marko", due: "by Friday" },
+    { title: "Hold the retro", owner: null, due: null },
   ]);
-  assert.deepEqual(extractLocalItems(customerCall), [{
-    title: "Pull the numbers on how long exports actually take for accounts over 50k records so we know if this is a real problem or a perception one",
-    owner: null,
-    due: null,
-  }]);
+  assert.deepEqual(extractLocalItems(customerCall), [
+    { title: "Check with product about SSO before I put that in writing anywhere", owner: null, due: null },
+    { title: "Pull the numbers on how long exports actually take for accounts over 50k records", owner: "Ana", due: null },
+  ]);
+});
+
+test("uses speaker labels and nearby references without carrying them across bullets", () => {
+  const text = [
+    "[09:30] Cora: I’ll review the order form by Friday. Please send the measurements.",
+    "- Mina reviewed the support guide. She’ll publish it before Tuesday.",
+    "- He’ll update the changelog.",
+    "- The updated diagrams are in the shared drive, Ravi, please attach them by Wednesday.",
+    "- The draft is in the folder, and the spec is in the drive, Malik please read it.",
+    "- The invoices are in the folder.",
+    "- Dana: Forward them by Monday.",
+    "- Ana: The customer file is in the shared drive. Send it by Friday.",
+    "- [09:32] Cora: Log the incident ID.",
+    "- Peta confirmed they'd submit the forms.",
+  ].join("\n");
+  assert.deepEqual(extractLocalItems(text), [
+    { title: "Review the order form", owner: "Cora", due: "by Friday" },
+    { title: "Send the measurements", owner: null, due: null },
+    { title: "Publish the support guide", owner: "Mina", due: "before Tuesday" },
+    { title: "Update the changelog", owner: null, due: null },
+    { title: "Attach updated diagrams", owner: "Ravi", due: "by Wednesday" },
+    { title: "Read it", owner: "Malik", due: null },
+    { title: "Forward them", owner: "Dana", due: "by Monday" },
+    { title: "Send customer file", owner: null, due: "by Friday" },
+    { title: "Log the incident ID", owner: null, due: null },
+    { title: "Submit the forms", owner: null, due: null },
+  ]);
+});
+
+test("preserves the original task when an owner takes on a different action", () => {
+  const text = "Someone needs to send the invoice and the receipt, Paul said he'd review the receipt but not the invoice.";
+  assert.deepEqual(extractLocalItems(text), [
+    { title: "Send the invoice and the receipt", owner: null, due: null },
+    { title: "Review the receipt", owner: "Paul", due: null },
+  ]);
+});
+
+test("keeps conditionals and passive observations out of the checklist", () => {
+  const text = [
+    "- Nina said she'd send the figures if Legal approves.",
+    "- Nina said she'd review the invoices but not the mockups if Legal approves.",
+    "- If Finance approves, Dana will publish the update after lunch.",
+    "- Current status is pending; if QA approves, Dana will publish the update.",
+    "- Dana will compile the figures once approved.",
+    "- The warehouse database hasn't been updated since June. No owner on this yet.",
+    "- The incoming coordinator will want a tour.",
+    "- We skipped the sync again. Let's not skip testing.",
+    "- Mina said Ravi would answer. She’ll update the notes.",
+    'Verify if the "what happens if checkout fails" guide is visible.',
+  ].join("\n");
+  assert.deepEqual(extractLocalItems(text), [
+    { title: "Update the notes", owner: null, due: null },
+    { title: 'Verify if the "what happens if checkout fails" guide is visible', owner: null, due: null },
+  ]);
 });

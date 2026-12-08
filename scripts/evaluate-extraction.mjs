@@ -41,6 +41,17 @@ const cases = [
       [/(?=.*walk[ -]?through)(?=.*(?:ops|operations) lead)/i, null, null],
     ],
   },
+  {
+    name: "Billing handoff transcript",
+    fixture: "billing-handoff",
+    labels: [
+      [/check the french copy/i, null, "by tomorrow"],
+      [/send the revised guide/i, "maya", "before friday"],
+      [/confirm the renewal steps/i, "support team", "by thursday"],
+      [/book the customer walkthrough/i, "rafael", "by monday"],
+      [/update the internal faq/i, "jordan", "2026-12-11"],
+    ],
+  },
 ];
 
 for (const { name, text, fixture, labels } of cases) {
@@ -63,5 +74,5 @@ for (const { name, text, fixture, labels } of cases) {
     samples.push(performance.now() - start);
   }
   samples.sort((a, b) => a - b);
-  console.log(`${name}  ${exact}/${labels.length} labeled actions matched  (${items.length} candidates, p95 ${samples[949].toFixed(3)} ms)`);
+  console.log(`${name}  ${exact}/${labels.length} matched, ${remaining.length} unmatched candidates  (p95 ${samples[949].toFixed(3)} ms)`);
 }
