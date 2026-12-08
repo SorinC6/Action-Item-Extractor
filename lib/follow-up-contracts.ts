@@ -6,6 +6,7 @@ export type FollowUpSource = {
 };
 
 export type FollowUpDraft = {
+  source?: "checklist";
   subject: string;
   introduction: string;
   questions: { itemId: string; question: string }[];

@@ -11,13 +11,13 @@ export default function HomePage() {
               <path d="m11.5 10.5 2.5 2.5 5.5-6M8 15.5h3" />
             </svg>
           </span>
-          <span className="brand-name">Action Item Extractor</span>
+          <span className="brand-name">Meeting Follow-up</span>
         </div>
       </header>
       <main className="main">
         <div className="intro">
-          <h1>Meeting follow-up</h1>
-          <p>Turn meeting notes into a checklist of next steps.</p>
+          <h1>Meeting action items</h1>
+          <p>Review tasks against the original notes, then draft a follow-up.</p>
         </div>
         <Workspace />
       </main>
