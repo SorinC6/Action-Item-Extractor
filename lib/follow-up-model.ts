@@ -73,7 +73,19 @@ function parseJson(text: string): unknown {
 }
 
 export async function generateFollowUp(items: FollowUpSource[]): Promise<FollowUpDraft> {
+  const eligible = new Set(items.filter(({ owner, due }) => !owner || !due).map(({ id }) => id));
+  if (eligible.size === 0) {
+    return {
+      source: "checklist",
+      subject: "Meeting follow-up",
+      introduction: "Here are the open action items from our meeting.",
+      questions: [],
+      items,
+    };
+  }
+
   const { url, apiKey, model } = providerSettings();
+  const questionScope = `Only these item IDs have missing fields and may be cited: ${[...eligible].join(", ")}.`;
   const signal = AbortSignal.timeout(FOLLOW_UP_TIMEOUT_MS);
   let body: string;
 
@@ -86,7 +98,10 @@ export async function generateFollowUp(items: FollowUpSource[]): Promise<FollowU
       },
       body: JSON.stringify({
         model,
-        messages: [{ role: "system", content: instruction }, { role: "user", content: JSON.stringify(items) }],
+        messages: [
+          { role: "system", content: `${instruction}\n${questionScope}` },
+          { role: "user", content: JSON.stringify(items) },
+        ],
         response_format: { type: "json_object" },
         temperature: 0,
         stream: false,
@@ -114,7 +129,6 @@ export async function generateFollowUp(items: FollowUpSource[]): Promise<FollowU
     throw new FollowUpError("The model returned an invalid follow-up draft.");
   }
 
-  const eligible = new Set(items.filter(({ owner, due }) => !owner || !due).map(({ id }) => id));
   for (const { itemId } of draft.data.questions) {
     if (!eligible.delete(itemId)) {
       throw new FollowUpError("The model cited an unknown, complete, or repeated action item.");

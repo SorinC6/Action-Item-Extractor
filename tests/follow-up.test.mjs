@@ -7,9 +7,19 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { saveExtraction } from "../lib/db.ts";
+import { generateFollowUp } from "../lib/follow-up-model.ts";
 import { claimFollowUp, completeFollowUp, enqueueFollowUp, failFollowUp, readFollowUp } from "../lib/follow-up-store.ts";
 import { completionBody, startProvider } from "./provider-fixture.mjs";
 import { startApp } from "./production-app.mjs";
+
+test("a complete checklist produces a draft without a provider", async (t) => {
+  t.mock.method(globalThis, "fetch", () => assert.fail("Complete checklists should not call a model"));
+  const items = [{ id: "item-1", title: "Check exports", owner: "Ana", due: "Friday" }];
+  const draft = await generateFollowUp(items);
+  assert.equal(draft.source, "checklist");
+  assert.deepEqual(draft.questions, []);
+  assert.deepEqual(draft.items, items);
+});
 
 test("a stale worker cannot overwrite the recovered job", async (t) => {
   const temp = await mkdtemp(join(tmpdir(), "follow-up-lease-"));

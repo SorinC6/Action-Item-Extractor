@@ -129,6 +129,7 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
   }
 
   const openItems = items.filter(({ done }) => !done);
+  const hasMissingDetails = openItems.some(({ owner, due }) => !owner || !due);
   const active = isActive(followUp);
   const draft = followUp?.draft ?? null;
   const citedItems = new Map(draft?.items.map((item) => [item.id, item]));
@@ -184,8 +185,9 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
   return (
     <div className="follow-up-content">
       <p className="follow-up-notice" id={disclosureId}>
-        Requesting a draft sends the titles, owners, and due dates of this meeting’s open
-        action items to the configured AI provider.
+        {hasMissingDetails
+          ? "Requesting a draft sends the titles, owners, and due dates of this meeting’s open action items to the configured AI provider."
+          : "A checklist draft is generated locally when every open item has an owner and deadline."}
       </p>
       <div className="follow-up-status" role="status">
         {followUp?.status === "queued"
@@ -208,6 +210,7 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
       {draft && (
         <div className="follow-up-preview">
           {followUp?.status !== "ready" && <p className="follow-up-notice">Showing the last successful draft.</p>}
+          {draft.source === "checklist" && <p className="follow-up-notice">Checklist draft generated locally.</p>}
           <h4>{draft.subject}</h4>
           <p>{draft.introduction}</p>
           <h5>Open action items</h5>
@@ -257,7 +260,7 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
             disabled={cannotRequest}
             onClick={() => void generate()}
           >
-            {submitting ? "Queuing…" : draft ? "Regenerate AI draft" : "Generate AI draft"}
+            {submitting ? "Queuing…" : draft ? "Regenerate draft" : hasMissingDetails ? "Generate AI draft" : "Generate checklist draft"}
           </button>
         )}
         {(pollPaused || requestError) && (

@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Action Item Extractor",
-  description: "Turn meeting notes into a checklist of next steps.",
+  title: "Meeting Follow-up",
+  description: "Review action items against their source quotes and draft a follow-up from the saved checklist.",
   icons: { icon: "/favicon.svg" },
 };
 

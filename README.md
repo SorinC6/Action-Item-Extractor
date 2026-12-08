@@ -1,51 +1,42 @@
 # Meeting Follow-up
 
-Turn action items in meeting notes or rough transcripts into a checklist. Once the checklist is saved, request an AI follow-up draft and review its questions against the original checklist items.
-
-This is the portfolio version of the [original take-home project](https://github.com/SorinC6/Action-Item-Extractor/tree/2bb2112a478b684677bbea7f4a0001a0226882fa).
+Turn meeting notes and rough transcripts into a reviewed checklist. Each suggested action shows the passage it came from. After saving the checklist, you can ask an AI model to draft a follow-up and identify missing owners or deadlines.
 
 ## Try it locally
 
-Use Node.js 24 and two terminals in this directory.
+Use Node.js 24.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the workspace](http://127.0.0.1:3000). Select **Use example**, then **Extract action items**. Review the suggestions against their verbatim source quotes. You can edit titles, owners, and deadlines, add missed tasks, and remove suggestions. Select **Save checklist** to store the original note and the reviewed tasks in SQLite at `data/action-items.sqlite`. Try checking an item off and refreshing the page.
+Open [the workspace](http://127.0.0.1:3000), select **Use example**, then **Extract action items**. Compare the suggestions with their source quotes. Edit titles, owners, and deadlines, add missed tasks, or remove suggestions. Select **Save checklist** to save the original notes and the reviewed tasks.
 
-Extraction works with no model or API key. It recognizes requests embedded in a discussion, reported commitments and speaker labels. It can reuse a nearby name or topic when the wording gives it a clear reference. Separate lines and explicit commitments still work best.
+Extraction uses local rules and needs no model or API key. It recognizes explicit and reported commitments, speaker labels, and some references within the same paragraph or bullet. Similar wording can have different meanings in a transcript, so review is part of the workflow.
 
-```text
-- Ana will investigate the export timeout by Friday.
-- Design team: review the billing page copy.
-- TODO: write the rollback checklist before next week.
-```
+### Run the AI worker
 
-### Generate a follow-up draft
-
-Copy `.env.example` to `.env.local` and configure `LLM_BASE_URL` and `LLM_MODEL` for an OpenAI-compatible provider that supports JSON object responses. For a hosted provider, set `LLM_API_KEY` to a key you already have. A local HTTP server on loopback can run without a key. Start the worker in the second terminal.
+Copy `.env.example` to `.env.local` and set `LLM_BASE_URL` and `LLM_MODEL` for an OpenAI-compatible Chat Completions provider with JSON object output. Set `LLM_API_KEY` for a hosted provider. A compatible HTTP endpoint on loopback can run without a key. Gemma 4 E4B via llama.cpp is a verified local option for this project.
 
 ```sh
 npm run worker
 ```
 
-Open **AI follow-up** below a saved checklist and select **Generate AI draft**. The worker sends a snapshot of the titles, owners, and deadlines of open items to the configured model. It validates the draft and checks that each question cites a distinct open item with a missing owner or deadline. Review the draft, its cited items, and its recap before copying the text. The app has no sending integration.
+Open **AI follow-up** below a saved checklist. When an open item is missing an owner or deadline, **Generate AI draft** sends a snapshot of the open item IDs, titles, owners, and deadlines to the configured provider. With a fully assigned checklist, the worker creates a local recap. The original transcript and source quotes stay on the app server. Review and copy the draft from the workspace.
 
-If you set `DATABASE_PATH`, use the same path for both processes. SQLite holds the original notes, checklist, pending snapshot, and latest result. Use sample notes when sharing a demo. Application logs contain status, timings, and IDs.
+SQLite uses `data/action-items.sqlite` by default. If you set `DATABASE_PATH`, use the same path for the web process and worker.
 
-## Architecture
+## How it works
 
-- **Local extraction.** The workspace calls `POST /notes/preview` to parse action clauses and return suggestions with exact excerpts from the original notes. Preview creates no database entry. Owner and topic references stay inside the same note block, and deadlines come from the action's own wording. The existing `POST /notes/extract` endpoint supports direct extraction and save for API clients.
-- **Checklist review.** `POST /api/notes` saves the original text and reviewed tasks in one transaction. Retrying the same review saves one note. `GET /api/notes` reads the saved notes. `PATCH /api/items/:id` toggles an item's completion.
-- **Draft workflow.** `POST /api/notes/:id/follow-up` with `X-Follow-Up-Intent: draft` returns HTTP 202. A separate worker claims jobs from SQLite. A second request while a job is queued or running returns the same job. The UI polls the note’s follow-up endpoint with backoff.
-- **Retries and recovery.** The worker gives the model 15 seconds per attempt. It retries temporary provider failures up to three total attempts with backoff. Invalid JSON, unsupported citations, and configuration errors end the job with a specific error. Jobs survive a process restart. An expired lease can be reclaimed, and the previous worker’s token cannot overwrite the reclaimed result.
-- **Draft review.** The model suggests an introduction and clarification questions. The recap uses reviewed checklist fields from the saved snapshot. The user can regenerate after changes to the checklist. A failed regeneration keeps the previous draft available.
+- **Preview.** `POST /notes/preview` extracts action items and returns their verbatim source quotes. Preview creates no database entry.
+- **Review and save.** `POST /api/notes` saves the note and corrected checklist in one SQLite transaction. Retrying the same save returns the existing note. The results panel reads the saved checklist and supports completion toggles.
+- **Draft.** An explicit request adds a job to the SQLite queue. The worker validates the model's JSON and checks that every question cites an open item with incomplete details. The recap uses saved checklist fields.
+- **Recover.** Jobs can survive a restart and an expired lease can be reclaimed. Temporary failures get up to three attempts with backoff and a 15-second timeout per attempt. A failed regeneration keeps the previous successful draft.
 
-The development and production commands bind to loopback. A shared deployment would need authentication, per-user access control, and retention rules for the SQLite data.
+The original `POST /notes/extract` endpoint also supports direct extraction and save for API clients.
 
-## Checks and evaluation
+## Verify the app and model
 
 ```sh
 npm run lint
@@ -54,14 +45,35 @@ npm test
 npm run eval:extraction
 ```
 
-The integration tests launch a production build, a worker, and a local model fixture. They cover preview and reviewed save, the original API and SQLite rollback, note privacy, transient failures, restart recovery, and rejected citations. No provider account is needed.
+The tests cover verbatim quotes, edited saves, concurrent retries, SQLite rollback, and worker failures. The extraction evaluation matched **8 of 10** labeled items across the two original rough transcripts, **5 of 5** on a separate billing transcript, and **4 of 4** on the explicit sample. It produced zero unmatched candidates on those samples. The two misses were implied tasks without a clear request.
 
-A separate local smoke check used Gemma 4 E4B through llama.cpp. The provider adapter generated a JSON draft for three sample items and returned a clarification question linked to a valid item.
+With a model configured, run the follow-up evaluator on four synthetic checklists.
 
-The evaluation reports matches, unmatched candidates, and p95 of the parsing function. A match requires the task, owner, and deadline. This is a regression check for a small sample set.
+```sh
+npm run eval:follow-up
+```
 
-- Explicit assignments match **4 of 4**, as before.
-- The two original rough transcripts now match **8 of 10**, up from **1 of 10** with the previous parser.
-- A separate billing handoff transcript matches **5 of 5**, up from **1 of 5** with the previous parser.
+This command checks the local recap and calls the configured provider for three cases with missing details. It reports accepted drafts, latency, and how many eligible items received a clarification question. These checks cover output structure and valid item references. Writing quality and the relevance of each question still need review.
 
-All four samples returned zero unmatched candidates in this evaluation. The original labels also count two implied tasks that the parser skips. One transcript describes stale staging data without a reset request. The other predicts that a new operations lead will want a walkthrough without assigning or requesting one.
+A local run with Gemma 4 E4B via llama.cpp accepted **3 of 3** model drafts and cited **4 of 5** eligible items. The model calls took **1.68–2.55 seconds** on that run. The complete checklist used the local recap. These are sample results from one run.
+
+## Deployment
+
+### Recruiter demo
+
+The quickest version to share is an isolated demo with sample notes and a short walkthrough of extraction, review, and a generated follow-up. For anonymous access, serve a separate sample-only view with a labeled example draft or a tightly capped model call. The current workspace has shared access to its database, so use a separate demo mode before exposing it anonymously.
+
+### Private pilot
+
+1. Build on a Node.js 24 host with `npm ci` and `npm run build`.
+2. Run `npm start` and `npm run worker` as supervised processes on the same host. Set the same absolute `DATABASE_PATH` for both on a durable, writable local volume and back up the database.
+3. Put the loopback web server behind an HTTPS reverse proxy with an access gate or VPN. Keep provider credentials in the worker environment and confirm the provider's handling of checklist data before using real notes.
+4. Save a sample, restart both processes, and verify that the note, checklist, and queued follow-up survive the restart.
+
+See the [Next.js self-hosting guide](https://nextjs.org/docs/app/guides/self-hosting) and [SQLite WAL deployment constraints](https://sqlite.org/wal.html). Keep the web server and worker on the same machine while using SQLite WAL.
+
+### Production for teams
+
+- Add sign-in and enforce workspace ownership for note, item, and job reads and writes. Add deletion, retention, backup restore, and a clear disclosure about which fields go to the model.
+- Move the notes and job queue to shared PostgreSQL before running web and worker as separate services or scaling across hosts. Keep transactional saves, lease expiry, and retry deduplication. See [PostgreSQL row locking](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE).
+- Cap model input, output, concurrency, and daily spend per workspace. Track queue age, failure rate, p95 latency, and validated draft coverage. Compare a local model and a hosted model on the same synthetic cases, then review the wording and usefulness by hand. See [Groq structured output](https://console.groq.com/docs/structured-outputs) and [provider data controls](https://console.groq.com/docs/your-data).
