@@ -7,8 +7,9 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { MAX_NOTE_LENGTH, type ActionItem, type Note } from "../lib/contracts";
+import { MAX_NOTE_LENGTH, type ActionItem, type Note, type SuggestedItem } from "../lib/contracts";
 import FollowUpPanel from "./follow-up-panel";
+import ReviewPanel, { type ReviewTask } from "./review-panel";
 
 const example = `Weekly release sync
 
@@ -79,6 +80,7 @@ const filters = [
 ] as const;
 
 type Filter = (typeof filters)[number]["value"];
+type ReviewDraft = { id: string; text: string; tasks: ReviewTask[] };
 
 const numberFormat = new Intl.NumberFormat("en-US");
 const sourceDateFormat = new Intl.DateTimeFormat("en", {
@@ -96,7 +98,8 @@ const dueDateFormat = new Intl.DateTimeFormat("en", {
 function getDueLabel(due: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return due;
   const date = new Date(`${due}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? due : dueDateFormat.format(date);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== due) return due;
+  return dueDateFormat.format(date);
 }
 
 function replaceItem(notes: Note[], item: ActionItem) {
@@ -116,6 +119,8 @@ async function readResponse<T>(response: Response, fallbackError: string): Promi
 
 export default function Workspace() {
   const [text, setText] = useState("");
+  const [review, setReview] = useState<ReviewDraft | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [loadingNotes, setLoadingNotes] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -169,6 +174,7 @@ export default function Workspace() {
   async function pasteNotes() {
     try {
       const pasted = await navigator.clipboard.readText();
+      if (submittingRef.current) return;
       const field = textArea.current;
       if (!field) return;
       const { selectionStart, selectionEnd, value } = field;
@@ -189,36 +195,87 @@ export default function Workspace() {
     }
   }
 
-  async function extract(event: FormEvent<HTMLFormElement>) {
+  async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!text.trim() || submittingRef.current) return;
+    setFormError("");
+    setFormStatus("");
+    if (review?.text === text) {
+      setReviewOpen(true);
+      return;
+    }
+
     const submittedText = text;
     submittingRef.current = true;
     setSubmitting(true);
-    setFormError("");
-    setFormStatus("");
 
     try {
-      const response = await fetch("/notes/extract", {
+      const response = await fetch("/notes/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: submittedText }),
       });
-      const { note } = await readResponse<{ note: Note }>(
+      const { reviewId, items } = await readResponse<{ reviewId: string; items: SuggestedItem[] }>(
         response,
         "Couldn’t extract action items. Try again.",
       );
+      const tasks = items.map((item, index) => ({
+        ...item,
+        id: `${reviewId}-${index}`,
+      }));
+      setReview({ id: reviewId, text: submittedText, tasks });
+      setReviewOpen(true);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Couldn’t extract action items.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  function backToNotes() {
+    setReviewOpen(false);
+    setFormError("");
+    requestAnimationFrame(() => textArea.current?.focus());
+  }
+
+  async function saveReview() {
+    if (!review || submittingRef.current) return;
+    const items = review.tasks.map(({ title, owner, due }) => ({
+      title: title.trim(), owner: owner?.trim() || null, due: due?.trim() || null,
+    }));
+    if (items.some(({ title }) => !title)) {
+      setFormError("Enter a title for each task before saving.");
+      return;
+    }
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    setFormError("");
+
+    try {
+      const response = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewId: review.id, text: review.text, items }),
+      });
+      const { note } = await readResponse<{ note: Note }>(
+        response,
+        "Couldn’t save the reviewed checklist. Try again.",
+      );
       setNotes((current) => [note, ...current.filter(({ id }) => id !== note.id)]);
-      setText((current) => (current === submittedText ? "" : current));
+      setText((current) => (current === review.text ? "" : current));
+      setReview(null);
+      backToNotes();
       setFilter("all");
       const count = note.items.length;
       setFormStatus(
         count === 0
-          ? "Notes saved. No action items found."
+          ? "Notes saved without tasks."
           : `Saved ${count} action ${count === 1 ? "item" : "items"}.`,
       );
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Couldn’t extract action items.");
+      setFormError(error instanceof Error ? error.message : "Couldn’t save the reviewed checklist.");
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -270,8 +327,21 @@ export default function Workspace() {
 
   return (
     <div className="workspace">
-      <section className="panel composer" aria-labelledby="notes-heading">
-        <form ref={form} onSubmit={extract}>
+      {review && reviewOpen ? (
+        <ReviewPanel
+          text={review.text}
+          tasks={review.tasks}
+          saving={submitting}
+          error={formError}
+          onBack={backToNotes}
+          onChange={(tasks) => {
+            setReview({ ...review, tasks });
+            setFormError("");
+          }}
+          onSave={() => void saveReview()}
+        />
+      ) : <section className="panel composer" aria-labelledby="notes-heading">
+        <form ref={form} onSubmit={preview}>
           <div className="panel-heading">
             <h2 id="notes-heading">
               <label htmlFor="meeting-notes">Meeting notes</label>
@@ -281,6 +351,7 @@ export default function Workspace() {
                 <button
                   type="button"
                   className="text-button"
+                  disabled={submitting}
                   onClick={() => {
                     updateText("");
                     textArea.current?.focus();
@@ -292,6 +363,7 @@ export default function Workspace() {
                 <button
                   type="button"
                   className="text-button"
+                  disabled={submitting}
                   onClick={() => {
                     updateText(example);
                     textArea.current?.focus();
@@ -300,7 +372,7 @@ export default function Workspace() {
                   Use example
                 </button>
               )}
-              <button type="button" className="secondary-button" onClick={pasteNotes}>
+              <button type="button" className="secondary-button" onClick={pasteNotes} disabled={submitting}>
                 <Icon name="clipboard" size={15} />
                 Paste
               </button>
@@ -311,6 +383,7 @@ export default function Workspace() {
               id="meeting-notes"
               ref={textArea}
               value={text}
+              readOnly={submitting}
               maxLength={MAX_NOTE_LENGTH}
               aria-describedby="character-count note-notice"
               placeholder="Paste a transcript, rough bullets, or meeting notes…"
@@ -346,12 +419,12 @@ export default function Workspace() {
               className="primary-button"
               disabled={!text.trim() || submitting}
             >
-              {submitting ? "Extracting…" : "Extract action items"}
+              {submitting ? "Extracting…" : review?.text === text ? "Resume review" : "Extract action items"}
               {submitting ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow" />}
             </button>
           </div>
         </form>
-      </section>
+      </section>}
 
       <section className="panel results" aria-labelledby="actions-heading">
         <div className="panel-heading">

@@ -85,32 +85,62 @@ export function listNotes(): Note[] {
   return [...notes.values()];
 }
 
-export function saveExtraction(text: string, extracted: ExtractedItem[]): Note {
+function writeTransaction<T>(write: (db: DatabaseSync) => T): T {
   const db = getDatabase();
-  const note: Note = {
-    id: randomUUID(),
-    text,
-    createdAt: new Date().toISOString(),
-    items: extracted.map((item) => ({ ...item, id: randomUUID(), done: false })),
-  };
-
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare("INSERT INTO notes (id, text, created_at) VALUES (?, ?, ?)")
-      .run(note.id, note.text, note.createdAt);
-    const insert = db.prepare(`
-      INSERT INTO action_items (id, note_id, position, title, owner, due)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    note.items.forEach((item, position) => {
-      insert.run(item.id, note.id, position, item.title, item.owner, item.due);
-    });
+    const result = write(db);
     db.exec("COMMIT");
-    return note;
+    return result;
   } catch (error) {
     if (db.isTransaction) db.exec("ROLLBACK");
     throw error;
   }
+}
+
+function insertNote(db: DatabaseSync, id: string, text: string, items: ExtractedItem[]): Note {
+  const note: Note = {
+    id,
+    text,
+    createdAt: new Date().toISOString(),
+    items: items.map((item) => ({ ...item, id: randomUUID(), done: false })),
+  };
+  db.prepare("INSERT INTO notes (id, text, created_at) VALUES (?, ?, ?)")
+    .run(note.id, note.text, note.createdAt);
+  const insert = db.prepare(`
+    INSERT INTO action_items (id, note_id, position, title, owner, due)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  note.items.forEach((item, position) => {
+    insert.run(item.id, note.id, position, item.title, item.owner, item.due);
+  });
+  return note;
+}
+
+export function saveExtraction(text: string, extracted: ExtractedItem[]): Note {
+  return writeTransaction((db) => insertNote(db, randomUUID(), text, extracted));
+}
+
+type ReviewedSaveResult = { status: "saved" | "existing"; note: Note } | { status: "conflict" };
+
+export function saveReviewedNote(reviewId: string, text: string, items: ExtractedItem[]): ReviewedSaveResult {
+  return writeTransaction((db) => {
+    const row = db.prepare("SELECT text, created_at FROM notes WHERE id = ?").get(reviewId) as
+      { text: string; created_at: string } | undefined;
+    if (!row) return { status: "saved", note: insertNote(db, reviewId, text, items) };
+    if (row.text !== text) return { status: "conflict" };
+
+    // Completion can change after the first save and is outside the review payload.
+    const existing = (db.prepare(`
+      SELECT id, title, owner, due, done FROM action_items WHERE note_id = ? ORDER BY position
+    `).all(reviewId) as ItemRow[]).map(toItem);
+    if (existing.length !== items.length || existing.some(({ title, owner, due }, index) => {
+      const expected = items[index];
+      return title !== expected.title || owner !== expected.owner || due !== expected.due;
+    })) return { status: "conflict" };
+
+    return { status: "existing", note: { id: reviewId, text, createdAt: row.created_at, items: existing } };
+  });
 }
 
 export function setItemDone(id: string, done: boolean): ActionItem | undefined {

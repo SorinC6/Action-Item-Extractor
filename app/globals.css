@@ -310,6 +310,149 @@ p {
   color: var(--error);
 }
 
+.review-original {
+  margin-bottom: 15px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.review-original summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.review-original p {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--editor);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-tasks {
+  display: grid;
+  gap: 12px;
+}
+
+.review-task {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.review-task legend {
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.review-task-header,
+.review-add,
+.review-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.review-task-header {
+  justify-content: space-between;
+}
+
+.review-task label {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.review-remove {
+  min-height: 28px;
+  color: var(--error);
+}
+
+.review-remove:hover:not(:disabled) {
+  background: var(--error-background);
+}
+
+.review-task input {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--editor);
+  color: var(--ink);
+  font: 400 14px/1.45 var(--sans);
+}
+
+.review-task input:focus-visible,
+.review-original summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.review-task input::placeholder {
+  color: var(--subtle);
+  opacity: 1;
+}
+
+.review-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 9px 10px;
+  margin-top: 9px;
+}
+
+.review-evidence,
+.review-task > .review-source-label {
+  margin: 10px 0 0;
+}
+
+.review-source-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.review-evidence blockquote {
+  margin: 3px 0 0;
+  padding: 6px 9px;
+  border-left: 2px solid #aebfad;
+  background: var(--editor);
+  color: var(--muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-add {
+  margin-top: 12px;
+}
+
+.review-add p,
+.review-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.review-footer {
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 .results {
   display: flex;
   flex-direction: column;

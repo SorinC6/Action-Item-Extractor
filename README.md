@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [the workspace](http://127.0.0.1:3000). Select **Use example**, then **Extract action items**. The app saves the note and its checklist in SQLite at `data/action-items.sqlite`. Try checking an item off and refreshing the page.
+Open [the workspace](http://127.0.0.1:3000). Select **Use example**, then **Extract action items**. Review the suggestions against their verbatim source quotes. You can edit titles, owners, and deadlines, add missed tasks, and remove suggestions. Select **Save checklist** to store the original note and the reviewed tasks in SQLite at `data/action-items.sqlite`. Try checking an item off and refreshing the page.
 
 Extraction works with no model or API key. It recognizes requests embedded in a discussion, reported commitments and speaker labels. It can reuse a nearby name or topic when the wording gives it a clear reference. Separate lines and explicit commitments still work best.
 
@@ -37,10 +37,11 @@ If you set `DATABASE_PATH`, use the same path for both processes. SQLite holds t
 
 ## Architecture
 
-- **Local extraction.** `POST /notes/extract` checks the input, parses action clauses with local rules, and saves the original text and checklist in one transaction. Owner and topic references stay inside the same note block, and deadlines come from the action's own wording. `GET /api/notes` reads the saved notes. `PATCH /api/items/:id` toggles an item's completion.
+- **Local extraction.** The workspace calls `POST /notes/preview` to parse action clauses and return suggestions with exact excerpts from the original notes. Preview creates no database entry. Owner and topic references stay inside the same note block, and deadlines come from the action's own wording. The existing `POST /notes/extract` endpoint supports direct extraction and save for API clients.
+- **Checklist review.** `POST /api/notes` saves the original text and reviewed tasks in one transaction. Retrying the same review saves one note. `GET /api/notes` reads the saved notes. `PATCH /api/items/:id` toggles an item's completion.
 - **Draft workflow.** `POST /api/notes/:id/follow-up` with `X-Follow-Up-Intent: draft` returns HTTP 202. A separate worker claims jobs from SQLite. A second request while a job is queued or running returns the same job. The UI polls the note’s follow-up endpoint with backoff.
 - **Retries and recovery.** The worker gives the model 15 seconds per attempt. It retries temporary provider failures up to three total attempts with backoff. Invalid JSON, unsupported citations, and configuration errors end the job with a specific error. Jobs survive a process restart. An expired lease can be reclaimed, and the previous worker’s token cannot overwrite the reclaimed result.
-- **Review.** The model suggests an introduction and clarification questions. The recap uses saved checklist fields from the snapshot. The user can regenerate after changes to the checklist. A failed regeneration keeps the previous draft available.
+- **Draft review.** The model suggests an introduction and clarification questions. The recap uses reviewed checklist fields from the saved snapshot. The user can regenerate after changes to the checklist. A failed regeneration keeps the previous draft available.
 
 The development and production commands bind to loopback. A shared deployment would need authentication, per-user access control, and retention rules for the SQLite data.
 
@@ -53,7 +54,7 @@ npm test
 npm run eval:extraction
 ```
 
-The integration tests launch a production build, a worker, and a local model fixture. They check the original API and SQLite rollback, note privacy, transient failures, restart recovery, and rejected citations. No provider account is needed.
+The integration tests launch a production build, a worker, and a local model fixture. They cover preview and reviewed save, the original API and SQLite rollback, note privacy, transient failures, restart recovery, and rejected citations. No provider account is needed.
 
 A separate local smoke check used Gemma 4 E4B through llama.cpp. The provider adapter generated a JSON draft for three sample items and returned a clarification question linked to a valid item.
 

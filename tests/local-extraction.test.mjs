@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { extractLocalItems } from "../lib/local-extraction.ts";
+import { extractLocalItems, previewLocalItems } from "../lib/local-extraction.ts";
 
 test("extracts explicit assignments and dates without supplying missing fields", () => {
   const text = [
@@ -152,5 +152,40 @@ test("keeps conditionals and passive observations out of the checklist", () => {
   assert.deepEqual(extractLocalItems(text), [
     { title: "Update the notes", owner: null, due: null },
     { title: 'Verify if the "what happens if checkout fails" guide is visible', owner: null, due: null },
+  ]);
+});
+
+test("previews exact source blocks with wrapped lines and the context for an inferred owner", () => {
+  const first = "-   Ana will send  the proposal\r\n     by Friday.";
+  const second = "- Mina reviewed the support guide. She’ll publish it before Tuesday.";
+  const text = ["# Billing handoff", first, second, "- The release is complete."].join("\r\n");
+  const suggestions = previewLocalItems(text);
+
+  assert.deepEqual(suggestions, [
+    { title: "Send the proposal", owner: "Ana", due: "by Friday", sourceQuote: first },
+    { title: "Publish the support guide", owner: "Mina", due: "before Tuesday", sourceQuote: second },
+  ]);
+  assert.deepEqual(suggestions.map(({ title, owner, due }) => ({ title, owner, due })), extractLocalItems(text));
+});
+
+test("quote selection follows extraction order when tasks repeat", () => {
+  const first = "- [ ] Maya:  Review the renewal pricing.";
+  const duplicate = "2. Maya will review the renewal pricing.";
+  const text = ["- [x] Maya will review the renewal pricing.", first, duplicate].join("\n");
+
+  assert.deepEqual(previewLocalItems(text), [
+    { title: "Review the renewal pricing", owner: "Maya", due: null, sourceQuote: first },
+  ]);
+});
+
+test("long blocks retain precise verbatim ranges and only the context they need", () => {
+  const filler = "The team discussed  current schedules and customer feedback. ".repeat(12);
+  const withContext = "Mina reviewed the support guide.\r\n  She’ll publish it before Tuesday.";
+  const standalone = "Kai will log the meeting ID.";
+  const text = `- [ ] ${filler}${withContext}  ${filler}${standalone}  ${filler}`;
+
+  assert.deepEqual(previewLocalItems(text), [
+    { title: "Publish the support guide", owner: "Mina", due: "before Tuesday", sourceQuote: withContext },
+    { title: "Log the meeting ID", owner: "Kai", due: null, sourceQuote: standalone },
   ]);
 });
