@@ -8,21 +8,15 @@ import {
   type ReactNode,
 } from "react";
 import { MAX_NOTE_LENGTH, type ActionItem, type Note } from "../lib/contracts";
+import FollowUpPanel from "./follow-up-panel";
 
-const example = `weekly sync tues
+const example = `Weekly release sync
 
-- deploy went out friday, mostly fine. two customers hit the timeout thing
-  again. Ana is going to look at the retry logic, thinks it's the connection
-  pool not the retries themselves
-- Q3 numbers are in the shared drive, everyone please actually read them
-  before next week
-- new starter begins the 14th. someone needs to sort the laptop and the
-  accounts, Tomaz said he'd do accounts but not the laptop
-- billing page redesign -- still blocked on copy from marketing. Marko is
-  chasing, said he'd have an answer by Friday
-- we skipped the retro again. Let's not skip it again.
-- Ana raised that the staging db hasn't been reset since June and it's
-  getting slow. no owner on this yet
+- Ana will investigate the export timeout by Friday.
+- Design team: review the billing page copy.
+- TODO: write the rollback checklist before next week.
+- Marko will confirm the staging release by Thursday.
+- Two customers reported an intermittent export failure.
 `;
 
 const icons = {
@@ -269,10 +263,10 @@ export default function Workspace() {
   const counts = { all: items.length, open: items.length - doneCount, done: doneCount };
   const visibleNotes = notes
     .map((note) => ({
-      ...note,
-      items: note.items.filter(({ done }) => filter === "all" || done === (filter === "done")),
+      note,
+      visibleItems: note.items.filter(({ done }) => filter === "all" || done === (filter === "done")),
     }))
-    .filter((note) => note.items.length > 0);
+    .filter(({ visibleItems }) => visibleItems.length > 0);
 
   return (
     <div className="workspace">
@@ -338,7 +332,7 @@ export default function Workspace() {
           </div>
           <p id="note-notice" className="note-notice">
             <Icon name="info" size={16} />
-            <span>Notes are sent to the configured AI model and logged for debugging.</span>
+            <span>Notes are extracted locally. AI follow-up drafts are optional.</span>
           </p>
           {formError && (
             <p className="message error" role="alert">
@@ -403,7 +397,7 @@ export default function Workspace() {
 
           {visibleNotes.length > 0 ? (
             <div className="note-groups">
-              {visibleNotes.map((note) => (
+              {visibleNotes.map(({ note, visibleItems }) => (
                 <section className="note-group" key={note.id} aria-labelledby={`note-${note.id}`}>
                   <h3 id={`note-${note.id}`} className="note-source">
                     <span>{note.text.trim().split("\n")[0]}</span>
@@ -412,7 +406,7 @@ export default function Workspace() {
                     </time>
                   </h3>
                   <ul className="item-list">
-                    {note.items.map((item) => (
+                    {visibleItems.map((item) => (
                       <li className="item-row" key={item.id} data-done={item.done}>
                         <label className="item-label">
                           <input
@@ -440,6 +434,12 @@ export default function Workspace() {
                       </li>
                     ))}
                   </ul>
+                  <FollowUpPanel
+                    noteId={note.id}
+                    items={note.items}
+                    savingItems={note.items.some(({ id }) => pendingItems.has(id))}
+                    formatDue={getDueLabel}
+                  />
                 </section>
               ))}
             </div>

@@ -2,6 +2,7 @@
   "name": "action-item-extractor",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=24"
   },
@@ -11,8 +12,9 @@
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "npm run build && node --test tests/integration.test.mjs",
-    "test:live": "npm run build && node --test tests/live-model.test.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "worker": "node --env-file-if-exists=.env.local scripts/follow-up-worker.mjs",
+    "eval:extraction": "node scripts/evaluate-extraction.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",

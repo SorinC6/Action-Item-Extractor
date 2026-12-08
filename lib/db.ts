@@ -6,7 +6,7 @@ import type { ActionItem, ExtractedItem, Note } from "./contracts";
 
 let database: DatabaseSync | undefined;
 
-function getDatabase() {
+export function getDatabase() {
   if (database) return database;
   const path = resolve(/* turbopackIgnore: true */ process.env.DATABASE_PATH || "data/action-items.sqlite");
   mkdirSync(dirname(path), { recursive: true });
@@ -30,6 +30,19 @@ function getDatabase() {
         due TEXT,
         done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
         UNIQUE (note_id, position)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS follow_up_jobs (
+        note_id TEXT PRIMARY KEY NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+        id TEXT UNIQUE NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'ready', 'failed')),
+        snapshot TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        available_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        lease_until INTEGER,
+        lease_token TEXT,
+        result TEXT,
+        error TEXT
       ) STRICT;
     `);
   } catch (error) {
