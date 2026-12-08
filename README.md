@@ -1,6 +1,6 @@
 # Meeting Follow-up
 
-Turn explicit action items in meeting notes into a checklist. Once the checklist is saved, request an AI follow-up draft and review its questions against the original checklist items.
+Turn action items in meeting notes or rough transcripts into a checklist. Once the checklist is saved, request an AI follow-up draft and review its questions against the original checklist items.
 
 This is the portfolio version of the [original take-home project](https://github.com/SorinC6/Action-Item-Extractor/tree/2bb2112a478b684677bbea7f4a0001a0226882fa).
 
@@ -15,7 +15,7 @@ npm run dev
 
 Open [the workspace](http://127.0.0.1:3000). Select **Use example**, then **Extract action items**. The app saves the note and its checklist in SQLite at `data/action-items.sqlite`. Try checking an item off and refreshing the page.
 
-Extraction works with no model or API key. Use separate lines and explicit commitments for the best results.
+Extraction works with no model or API key. It recognizes requests embedded in a discussion, reported commitments and speaker labels. It can reuse a nearby name or topic when the wording gives it a clear reference. Separate lines and explicit commitments still work best.
 
 ```text
 - Ana will investigate the export timeout by Friday.
@@ -37,7 +37,7 @@ If you set `DATABASE_PATH`, use the same path for both processes. SQLite holds t
 
 ## Architecture
 
-- **Local extraction.** `POST /notes/extract` validates the request, recognizes explicit assignments and deadline phrases, and saves the original text and checklist in one transaction. `GET /api/notes` reads the saved notes. `PATCH /api/items/:id` toggles an item's completion.
+- **Local extraction.** `POST /notes/extract` checks the input, parses action clauses with local rules, and saves the original text and checklist in one transaction. Owner and topic references stay inside the same note block, and deadlines come from the action's own wording. `GET /api/notes` reads the saved notes. `PATCH /api/items/:id` toggles an item's completion.
 - **Draft workflow.** `POST /api/notes/:id/follow-up` with `X-Follow-Up-Intent: draft` returns HTTP 202. A separate worker claims jobs from SQLite. A second request while a job is queued or running returns the same job. The UI polls the note’s follow-up endpoint with backoff.
 - **Retries and recovery.** The worker gives the model 15 seconds per attempt. It retries temporary provider failures up to three total attempts with backoff. Invalid JSON, unsupported citations, and configuration errors end the job with a specific error. Jobs survive a process restart. An expired lease can be reclaimed, and the previous worker’s token cannot overwrite the reclaimed result.
 - **Review.** The model suggests an introduction and clarification questions. The recap uses saved checklist fields from the snapshot. The user can regenerate after changes to the checklist. A failed regeneration keeps the previous draft available.
@@ -57,4 +57,10 @@ The integration tests launch a production build, a worker, and a local model fix
 
 A separate local smoke check used Gemma 4 E4B through llama.cpp. The provider adapter generated a JSON draft for three sample items and returned a clarification question linked to a valid item.
 
-The evaluation reports matches against a small labeled set and p95 of the parsing function. A match requires the task, owner, and deadline. It is a regression check for these samples. On the included set, the explicit sample matched **4 of 4**. The two rough transcripts matched **1 of 10** combined. The local rules skip implicit commitments and do not resolve pronouns across sentences. Use explicit notes when completeness matters.
+The evaluation reports matches, unmatched candidates, and p95 of the parsing function. A match requires the task, owner, and deadline. This is a regression check for a small sample set.
+
+- Explicit assignments match **4 of 4**, as before.
+- The two original rough transcripts now match **8 of 10**, up from **1 of 10** with the previous parser.
+- A separate billing handoff transcript matches **5 of 5**, up from **1 of 5** with the previous parser.
+
+All four samples returned zero unmatched candidates in this evaluation. The original labels also count two implied tasks that the parser skips. One transcript describes stale staging data without a reset request. The other predicts that a new operations lead will want a walkthrough without assigning or requesting one.
