@@ -2,6 +2,8 @@
 
 Turn meeting notes and rough transcripts into a reviewed checklist. Each suggested action shows the passage it came from. After saving the checklist, you can ask an AI model to draft a follow-up and identify missing owners or deadlines.
 
+[Try the interactive demo](https://sorinc6.github.io/Action-Item-Extractor/). Pick a sample, extract tasks in the browser, and edit the checklist before viewing a follow-up. The demo replays a draft generated with local Gemma 4 E4B for each sample. Your edits update the recap in the current tab.
+
 ## Try it locally
 
 Use Node.js 24.
@@ -61,7 +63,12 @@ A local run with Gemma 4 E4B via llama.cpp accepted **3 of 3** model drafts and 
 
 ### Recruiter demo
 
-The quickest version to share is an isolated demo with sample notes and a short walkthrough of extraction, review, and a generated follow-up. For anonymous access, serve a separate sample-only view with a labeled example draft or a tightly capped model call. The current workspace has shared access to its database, so use a separate demo mode before exposing it anonymously.
+GitHub Pages serves the isolated sample demo from the static bundle in `dist/demo`. The bundle uses the same local parser as the workspace and contains sample notes, recorded model drafts, and browser assets. It runs without a server or API key. The Pages workflow builds and tests the demo on updates to its source on `main`.
+
+```sh
+npm run build:demo
+npm run test:demo
+```
 
 ### Private pilot
 

@@ -1,0 +1,54 @@
+name: Deploy recruiter demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "demo/**"
+      - "lib/contracts.ts"
+      - "lib/local-extraction.ts"
+      - "public/favicon.svg"
+      - "scripts/build-demo.mjs"
+      - "tests/demo.test.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/recruiter-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recruiter-demo-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test:demo
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/demo
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

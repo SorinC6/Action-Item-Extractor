@@ -12,7 +12,9 @@
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "test": "npm run build && npm run build:demo && node --test tests/*.test.mjs",
+    "build:demo": "node scripts/build-demo.mjs",
+    "test:demo": "npm run build:demo && node --test tests/demo.test.mjs",
     "worker": "node --env-file-if-exists=.env.local scripts/follow-up-worker.mjs",
     "eval:extraction": "node scripts/evaluate-extraction.mjs",
     "eval:follow-up": "node --env-file-if-exists=.env.local scripts/evaluate-follow-up.mjs"
