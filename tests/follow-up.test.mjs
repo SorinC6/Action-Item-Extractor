@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { saveExtraction } from "../lib/db.ts";
 import { generateFollowUp } from "../lib/follow-up-model.ts";
 import { claimFollowUp, completeFollowUp, enqueueFollowUp, failFollowUp, readFollowUp } from "../lib/follow-up-store.ts";
+import { evaluateFollowUps } from "../scripts/evaluate-follow-up.mjs";
 import { completionBody, startProvider } from "./provider-fixture.mjs";
 import { startApp } from "./production-app.mjs";
 
@@ -19,6 +20,24 @@ test("a complete checklist produces a draft without a provider", async (t) => {
   assert.equal(draft.source, "checklist");
   assert.deepEqual(draft.questions, []);
   assert.deepEqual(draft.items, items);
+});
+
+test("the evaluation accepts partial item coverage but rejects an empty model draft for any case", async () => {
+  const lines = [];
+  const evaluate = (leaveMissingOwnerUnanswered) => evaluateFollowUps(async (items) => {
+    const eligible = items.find(({ owner, due }) => owner === null || due === null);
+    if (!eligible) return generateFollowUp(items);
+    const skip = leaveMissingOwnerUnanswered && items.length === 1;
+    return { questions: skip ? [] : [{ itemId: eligible.id, question: "Can we clarify this action?" }] };
+  }, (line) => lines.push(line));
+
+  assert.equal(await evaluate(false), true);
+  assert.ok(lines.includes("Eligible item coverage across all cases  3/5"));
+  lines.length = 0;
+
+  assert.equal(await evaluate(true), false);
+  assert.ok(lines.includes("Accepted model drafts  3/3"));
+  assert.ok(lines.includes("Model cases with a clarification question  2/3"));
 });
 
 test("a stale worker cannot overwrite the recovered job", async (t) => {

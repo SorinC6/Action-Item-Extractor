@@ -55,7 +55,9 @@ With a model configured, run the follow-up evaluator on four synthetic checklist
 npm run eval:follow-up
 ```
 
-This command checks the local recap and calls the configured provider for three cases with missing details. It reports accepted drafts, latency, and how many eligible items received a clarification question. These checks cover output structure and valid item references. Writing quality and the relevance of each question still need review.
+This command checks the local recap and calls the configured provider for three cases with missing details. It reports accepted drafts, latency, and how many eligible items received a clarification question. The evaluation fails if a draft is rejected or any model case has no clarification question. These checks cover output structure and valid item references. Writing quality and the relevance of each question still need review.
+
+To check the same workflow with scripted responses from a local fixture, run `node scripts/evaluate-follow-up.mjs --fixture`. This needs no provider configuration and exercises the adapter and coverage check without measuring live model quality or latency.
 
 A local run with Gemma 4 E4B via llama.cpp accepted **3 of 3** model drafts and cited **4 of 5** eligible items. The model calls took **1.68–2.55 seconds** on that run. The complete checklist used the local recap. These are sample results from one run.
 
