@@ -40,6 +40,8 @@ The original `POST /notes/extract` endpoint also supports direct extraction and 
 
 ## Verify the app and model
 
+Pull requests to `main` run lint, type checks, the production app and demo tests, the extraction benchmark, and the scripted follow-up evaluation on Node.js 24. The checks use synthetic data and run without a live model or provider credentials.
+
 ```sh
 npm run lint
 npm run typecheck
