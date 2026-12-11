@@ -1,14 +1,16 @@
 :root {
   color-scheme: light;
-  --page: #f1f3ed;
-  --panel: #fffefa;
-  --well: #f4f6ef;
-  --ink: #1d2c24;
-  --muted: #4d6256;
-  --line: #d3ded5;
-  --accent: #205843;
-  --accent-hover: #174432;
-  --accent-soft: #e7f0e9;
+  --page: #f2effa;
+  --panel: #fffdff;
+  --well: #f7f3fd;
+  --ink: #251c39;
+  --muted: #615576;
+  --line: #ddd4eb;
+  --control-line: #8e80a4;
+  --accent: #5c37a3;
+  --accent-hover: #47267f;
+  --accent-soft: #ede4fc;
+  --shadow: #251c3910;
   --error: #963b2e;
   --error-soft: #fff1ed;
   --radius: 16px;
@@ -129,7 +131,7 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: 0 6px 21px #1d2c2407;
+  box-shadow: 0 6px 21px var(--shadow);
 }
 
 .panel h2 {
@@ -183,7 +185,7 @@ main {
   align-items: center;
   gap: 7px;
   padding: 7px 8px;
-  border: 1px solid #acbfb0;
+  border: 1px solid var(--control-line);
   border-radius: 9px;
   background: var(--panel);
   color: var(--muted);
@@ -224,7 +226,7 @@ main {
   min-width: 0;
   min-height: 43px;
   padding: 8px 11px;
-  border: 1px solid #acbfb0;
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
@@ -325,7 +327,7 @@ main {
 }
 
 .button-secondary {
-  border-color: #acbfb0;
+  border-color: var(--control-line);
   background: var(--panel);
   color: var(--accent);
 }
@@ -400,7 +402,7 @@ main {
   min-width: 0;
   margin: 0;
   padding: 8px 10px;
-  border-left: 2px solid #9db6a4;
+  border-left: 2px solid var(--accent);
   border-radius: 0 6px 6px 0;
   background: var(--well);
   color: var(--muted);
