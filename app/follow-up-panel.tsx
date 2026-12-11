@@ -186,7 +186,7 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
     <div className="follow-up-content">
       <p className="follow-up-notice" id={disclosureId}>
         {hasMissingDetails
-          ? "Requesting a draft sends the titles, owners, and due dates of this meeting’s open action items to the configured AI provider."
+          ? "Requesting an AI draft sends only open items that need an owner or deadline. The provider receives their IDs, titles, and any owner or deadline already set. The transcript and source quotes stay in the app."
           : "A checklist draft is generated locally when every open item has an owner and deadline."}
       </p>
       <div className="follow-up-status" role="status">

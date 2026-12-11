@@ -106,11 +106,16 @@ test("production app and worker handle retries, verified citations and private n
   const { note } = await request("/notes/extract", 201, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text: "Confidential discussion: ARR figures.\n- Ana will check exports.\n- Ben will send the PDF by Friday." }),
+    body: JSON.stringify({ text: [
+      "Confidential discussion: ARR figures.",
+      "- Ana will check exports.",
+      "- Lee will review the budget by Thursday.",
+      "- Ben will send the PDF by Friday.",
+    ].join("\n") }),
   });
   assert.equal(provider.requests.length, 0);
-  assert.equal(note.items.length, 2);
-  const [open, closed] = note.items;
+  assert.equal(note.items.length, 3);
+  const [open, assigned, closed] = note.items;
   await request(`/api/items/${closed.id}`, 200, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
@@ -147,15 +152,16 @@ test("production app and worker handle retries, verified citations and private n
   const result = await eventually(path, (job) => job.status === "ready");
   const { id, title, owner, due } = open;
   const source = { id, title, owner, due };
+  const assignedSource = { id: assigned.id, title: assigned.title, owner: assigned.owner, due: assigned.due };
   assert.equal(result.attempts, 2);
-  assert.deepEqual(result.draft, { ...good, items: [source] });
+  assert.deepEqual(result.draft, { ...good, items: [source, assignedSource] });
   assert.equal(provider.requests.length, 2);
   for (const { body } of provider.requests) {
     assert.deepEqual(JSON.parse(body.messages.find(({ role }) => role === "user").content), [source]);
-    assert.doesNotMatch(JSON.stringify(body), /Confidential discussion|send the PDF/i);
+    assert.doesNotMatch(JSON.stringify(body), /Confidential discussion|review the budget|send the PDF/i);
   }
 
-  const invalid = { ...good, questions: [{ itemId: closed.id, question: "Can this be confirmed?" }] };
+  const invalid = { ...good, questions: [{ itemId: assigned.id, question: "Can this be confirmed?" }] };
   provider.reply({ body: completionBody(JSON.stringify(invalid)) });
   const { followUp: regenerated } = await request(path, 202, queueOptions);
   assert.notEqual(regenerated.id, queued.id);
