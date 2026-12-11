@@ -25,7 +25,7 @@ Copy `.env.example` to `.env.local` and set `LLM_BASE_URL` and `LLM_MODEL` for a
 npm run worker
 ```
 
-Open **AI follow-up** below a saved checklist. When an open item is missing an owner or deadline, **Generate AI draft** sends a snapshot of the open item IDs, titles, owners, and deadlines to the configured provider. With a fully assigned checklist, the worker creates a local recap. The original transcript and source quotes stay on the app server. Review and copy the draft from the workspace.
+Open **AI follow-up** below a saved checklist. **Generate AI draft** sends the configured provider only the IDs, titles, owners, and deadlines of open items that need clarification. The worker builds the recap from all open items on the app server. The original transcript and source quotes stay on the server. With a fully assigned checklist, the entire draft is generated locally. Review and copy the draft from the workspace.
 
 SQLite uses `data/action-items.sqlite` by default. If you set `DATABASE_PATH`, use the same path for the web process and worker.
 
