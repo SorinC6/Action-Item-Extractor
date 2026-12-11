@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Try Meeting Follow-up with sample meeting notes. Review extracted tasks and see a follow-up drafted with Gemma 4.">
+  <meta name="theme-color" content="#101f3e">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Meeting Follow-up · Interactive demo</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -24,18 +25,24 @@
   <main class="shell">
     <header class="intro">
       <h1>Meeting action items</h1>
-      <p>Turn sample notes into a reviewed checklist and a follow-up you can share.</p>
+      <p>Turn meeting notes into a checklist you can verify, edit, and share.</p>
       <noscript><p>Enable JavaScript to run the local extraction demo.</p></noscript>
     </header>
 
     <div class="workspace">
       <section class="panel source-panel" aria-labelledby="sample-heading">
-        <h2 id="sample-heading">Sample meeting notes</h2>
+        <div class="panel-heading">
+          <h2 id="sample-heading">Meeting notes</h2>
+          <p>Try one of the sample transcripts.</p>
+        </div>
         <fieldset class="sample-control">
-          <legend>Choose a meeting</legend>
+          <legend class="sr-only">Choose a sample transcript</legend>
           <div class="sample-options" id="sample-picker"></div>
         </fieldset>
-        <pre id="source-notes" tabindex="0" aria-label="Original sample notes"></pre>
+        <div class="transcript">
+          <p id="transcript-label">Original transcript</p>
+          <pre id="source-notes" tabindex="0" aria-labelledby="transcript-label"></pre>
+        </div>
         <div class="source-actions">
           <p>Extraction runs in your browser. Edits stay in this tab.</p>
           <button class="button button-primary" id="extract-button" type="button">Extract action items</button>
@@ -44,13 +51,24 @@
 
       <div class="review-slot">
         <section class="panel review-placeholder" aria-labelledby="workflow-heading">
-          <h2 id="workflow-heading">From notes to follow-up</h2>
-          <p>Extract tasks from a sample meeting, then check each suggestion against its source quote. Edit the checklist before viewing the follow-up draft.</p>
-          <p>The demo uses built-in sample notes and replays a draft generated with Gemma 4 E4B. You can try it without an account.</p>
+          <div class="panel-heading">
+            <h2 id="workflow-heading">Review action items</h2>
+            <p>Check where each suggestion came from before saving.</p>
+          </div>
+          <div class="review-empty">
+            <span class="empty-mark" aria-hidden="true">✓</span>
+            <p>Extract action items to edit the checklist and see the original quote behind each task.</p>
+          </div>
         </section>
 
         <section class="panel" id="review-panel" aria-labelledby="review-heading" hidden>
-          <h2 id="review-heading" tabindex="-1">Review action items</h2>
+          <div class="panel-heading">
+            <div class="review-heading-row">
+              <h2 id="review-heading" tabindex="-1">Review action items</h2>
+              <span class="task-count" id="task-count"></span>
+            </div>
+            <p>Check each task against its source quote before saving.</p>
+          </div>
           <form id="review-form" novalidate>
             <p class="review-errors" id="review-errors" role="alert" hidden></p>
             <div class="review-tasks" id="review-tasks"></div>

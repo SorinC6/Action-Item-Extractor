@@ -36,7 +36,7 @@ try {
   const assets = [
     [join(root, "demo", "index.html"), "index.html"],
     [join(root, "demo", "styles.css"), "styles.css"],
-    [join(root, "public", "favicon.svg"), "favicon.svg"],
+    [join(root, "demo", "favicon.svg"), "favicon.svg"],
     ...sources.map((source) => {
       const file = source.replace(/\.ts$/, ".js");
       return [join(compiled, file), file];

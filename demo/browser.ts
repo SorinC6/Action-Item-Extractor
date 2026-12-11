@@ -23,6 +23,7 @@ const extractButton = element<HTMLButtonElement>("extract-button");
 const reviewPanel = element<HTMLElement>("review-panel");
 const form = element<HTMLFormElement>("review-form");
 const taskList = element<HTMLElement>("review-tasks");
+const taskCount = element<HTMLElement>("task-count");
 const addButton = element<HTMLButtonElement>("add-task");
 const saveButton = element<HTMLButtonElement>("save-checklist");
 const reviewErrors = element<HTMLElement>("review-errors");
@@ -137,10 +138,12 @@ function focusTitle(id?: number) {
 function renderTasks(review: Review) {
   const { tasks } = review;
   taskList.replaceChildren();
+  taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
   addButton.disabled = tasks.length >= MAX_TASKS;
   saveButton.disabled = tasks.length === 0;
   if (tasks.length === 0) {
     const message = document.createElement("p");
+    message.className = "review-empty";
     message.textContent = "Add a task to continue.";
     taskList.append(message);
     showFieldErrors(review);
@@ -172,7 +175,7 @@ function renderTasks(review: Review) {
       focusTitle((review.tasks[index] ?? review.tasks[index - 1])?.id);
     });
 
-    card.append(title, fields, remove);
+    card.append(title, fields);
     if (task.sourceQuote === null) {
       const manual = document.createElement("p");
       manual.className = "manual-label";
@@ -188,6 +191,7 @@ function renderTasks(review: Review) {
       source.append(caption, quote);
       card.append(source);
     }
+    card.append(remove);
 
     taskList.append(card);
   }
