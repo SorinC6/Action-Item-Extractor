@@ -9,7 +9,14 @@ import { buildDemoFollowUp, formatDemoFollowUp } from "./draft.ts";
 import { samples, type DemoSample } from "./samples.ts";
 
 type ReviewTask = ExtractedItem & { id: number; sourceQuote: string | null };
-type Review = { tasks: ReviewTask[]; attemptedSave: boolean };
+type FollowUp = ReturnType<typeof buildDemoFollowUp>;
+type Review = {
+  tasks: ReviewTask[];
+  attemptedSave: boolean;
+  savedDraft: FollowUp | null;
+  needsSave: boolean;
+};
+type CoverageMetric = "owner" | "due" | "source";
 
 function element<T extends HTMLElement>(id: string) {
   const target = document.getElementById(id);
@@ -36,29 +43,108 @@ const draftQuestions = element<HTMLElement>("draft-questions");
 const questionList = element<HTMLUListElement>("question-list");
 const copyButton = element<HTMLButtonElement>("copy-draft");
 const copyStatus = element<HTMLElement>("copy-status");
+const metricTasks = element<HTMLElement>("metric-tasks");
+const metricOwners = element<HTMLElement>("metric-owners");
+const metricDeadlines = element<HTMLElement>("metric-deadlines");
+const metricNeedsDetail = element<HTMLElement>("metric-needs-detail");
+const chartSummary = element<HTMLElement>("chart-summary");
+const workflowStep = element<HTMLElement>("workflow-step");
+const sampleName = element<HTMLElement>("sample-name");
+const insightsStatus = element<HTMLElement>("insights-status");
+const chartButtons = {
+  owner: element<HTMLButtonElement>("chart-owners"),
+  due: element<HTMLButtonElement>("chart-deadlines"),
+  source: element<HTMLButtonElement>("chart-source"),
+};
+const chartMetrics = ["owner", "due", "source"] as const;
 
 let selected: DemoSample;
 const reviews = new Map<string, Review>();
 let nextTaskId = 0;
-let savedDraft: ReturnType<typeof buildDemoFollowUp> | null = null;
 
 function clearPreview() {
   followUpPanel.hidden = true;
   copyStatus.textContent = "";
-  savedDraft = null;
 }
 
-function reportEdit() {
-  if (savedDraft) {
-    clearPreview();
-    reviewStatus.textContent = "Checklist changed. Save it again to refresh the follow-up.";
-  } else {
-    reviewStatus.textContent = "";
-  }
+function savedMessage(count: number) {
+  return `Saved ${count} ${count === 1 ? "task" : "tasks"} for this demo.`;
+}
+
+const refreshDraftMessage = "Checklist changed. Save it again to refresh the follow-up.";
+
+function reportEdit(review: Review) {
+  review.needsSave = true;
+  clearPreview();
+  const message = review.savedDraft ? refreshDraftMessage : "";
+  if (reviewStatus.textContent !== message) reviewStatus.textContent = message;
+  insightsStatus.textContent = "";
 }
 
 function fieldId(id: number, name: keyof ExtractedItem) {
   return `task-${id}-${name}`;
+}
+
+function hasCoverage(task: ReviewTask, metric: CoverageMetric) {
+  if (metric === "source") return Boolean(task.sourceQuote);
+  return Boolean(task[metric]?.trim()) && !reviewFieldError(metric, task[metric]);
+}
+
+function renderDashboard({ tasks, savedDraft, needsSave }: Review) {
+  const total = tasks.length;
+  const coverage = {
+    owner: tasks.filter((task) => hasCoverage(task, "owner")).length,
+    due: tasks.filter((task) => hasCoverage(task, "due")).length,
+    source: tasks.filter((task) => hasCoverage(task, "source")).length,
+  };
+  const complete = tasks.filter((task) => hasCoverage(task, "owner") && hasCoverage(task, "due")).length;
+  metricTasks.textContent = String(total);
+  metricOwners.textContent = String(coverage.owner);
+  metricDeadlines.textContent = String(coverage.due);
+  metricNeedsDetail.textContent = String(total - complete);
+  chartSummary.textContent = total
+    ? `${complete} of ${total} tasks ${complete === 1 ? "has" : "have"} both an owner and a deadline.`
+    : "Add a task to see its coverage.";
+  workflowStep.textContent = savedDraft && !needsSave ? "Checklist saved" : "Review checklist";
+
+  for (const metric of chartMetrics) {
+    const button = chartButtons[metric];
+    const fill = button.querySelector<HTMLElement>(".bar-fill");
+    const value = button.querySelector<HTMLElement>(".bar-value");
+    const count = coverage[metric];
+    if (fill) fill.style.width = `${total ? count / total * 100 : 0}%`;
+    if (value) value.textContent = `${count} / ${total}`;
+  }
+}
+
+const metricNames = { owner: "an owner", due: "a deadline", source: "a source quote" };
+
+function inspectMetric(metric: CoverageMetric) {
+  const review = reviews.get(selected.id);
+  const tasks = review?.tasks ?? [];
+  const first = tasks[0];
+  if (!first) {
+    insightsStatus.textContent = "Add a task to review its details.";
+    return;
+  }
+
+  const missing = tasks.findIndex((task) => !hasCoverage(task, metric));
+  const index = Math.max(0, missing);
+  const task = tasks[index];
+  const field = metric === "source" ? "title" : metric;
+  const detail = metricNames[metric];
+  element(fieldId(task.id, field)).focus();
+
+  if (metric === "source") {
+    insightsStatus.textContent = missing >= 0
+      ? `Task ${index + 1} has no source quote. Tasks added during review have no source quote.`
+      : "Every task has a source quote. The quote is below the first task’s fields.";
+    return;
+  }
+
+  insightsStatus.textContent = missing >= 0
+    ? `Task ${index + 1} needs ${detail}.`
+    : `Every task has ${detail}. The first task’s field is selected.`;
 }
 
 function showFieldErrors({ tasks, attemptedSave }: Review) {
@@ -103,28 +189,30 @@ function taskField(review: Review, task: ReviewTask, name: keyof ExtractedItem, 
   input.value = task[name] ?? "";
   input.placeholder = placeholder;
   field.append(label);
+  let titleMirror: HTMLSpanElement | undefined;
 
   if (input instanceof HTMLTextAreaElement) {
     input.rows = 1;
     input.required = true;
     const wrapper = document.createElement("div");
-    const mirror = document.createElement("span");
-    mirror.setAttribute("aria-hidden", "true");
-    mirror.textContent = `${input.value} `;
+    titleMirror = document.createElement("span");
+    titleMirror.setAttribute("aria-hidden", "true");
+    titleMirror.textContent = `${input.value} `;
     wrapper.className = "title-editor";
-    wrapper.append(mirror, input);
+    wrapper.append(titleMirror, input);
     field.append(wrapper);
-    input.addEventListener("input", () => { mirror.textContent = `${input.value} `; });
   } else {
     input.type = "text";
     field.append(input);
   }
 
   input.addEventListener("input", () => {
+    if (titleMirror) titleMirror.textContent = `${input.value} `;
     if (name === "title") task.title = input.value;
     else task[name] = input.value || null;
-    reportEdit();
+    reportEdit(review);
     showFieldErrors(review);
+    renderDashboard(review);
   });
   field.append(helper);
   return field;
@@ -141,6 +229,7 @@ function renderTasks(review: Review) {
   taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
   addButton.disabled = tasks.length >= MAX_TASKS;
   saveButton.disabled = tasks.length === 0;
+  renderDashboard(review);
   if (tasks.length === 0) {
     const message = document.createElement("p");
     message.className = "review-empty";
@@ -170,7 +259,7 @@ function renderTasks(review: Review) {
     remove.setAttribute("aria-label", `Remove task ${index + 1}`);
     remove.addEventListener("click", () => {
       review.tasks = tasks.filter(({ id }) => id !== task.id);
-      reportEdit();
+      reportEdit(review);
       renderTasks(review);
       focusTitle((review.tasks[index] ?? review.tasks[index - 1])?.id);
     });
@@ -200,23 +289,31 @@ function renderTasks(review: Review) {
 
 function showSample(sample: DemoSample) {
   selected = sample;
+  sampleName.textContent = sample.name;
   notes.textContent = sample.text;
   notes.scrollTop = 0;
-  reviewStatus.textContent = "";
-  clearPreview();
-  const review = reviews.get(sample.id);
-  reviewPanel.hidden = !review;
-  extractButton.textContent = review ? "Review checklist" : "Extract action items";
-  if (review) {
-    renderTasks(review);
-  } else {
-    taskList.replaceChildren();
-    reviewErrors.hidden = true;
+  insightsStatus.textContent = "";
+  let review = reviews.get(sample.id);
+  if (!review) {
+    const tasks = previewLocalItems(sample.text).map((item) => ({ ...item, id: ++nextTaskId }));
+    review = { tasks, attemptedSave: false, savedDraft: null, needsSave: false };
+    reviews.set(sample.id, review);
   }
+  reviewPanel.hidden = false;
+  extractButton.textContent = "Review checklist";
+  renderTasks(review);
+
+  if (review.savedDraft && !review.needsSave) {
+    reviewStatus.textContent = savedMessage(review.savedDraft.items.length);
+    showFollowUp(review.savedDraft);
+    return;
+  }
+
+  reviewStatus.textContent = review.savedDraft ? refreshDraftMessage : "";
+  clearPreview();
 }
 
-function showFollowUp(draft: ReturnType<typeof buildDemoFollowUp>) {
-  savedDraft = draft;
+function showFollowUp(draft: FollowUp) {
   draftSubject.textContent = draft.subject;
   draftIntroduction.textContent = draft.introduction;
   draftItems.replaceChildren();
@@ -241,7 +338,6 @@ function showFollowUp(draft: ReturnType<typeof buildDemoFollowUp>) {
 
   draftQuestions.hidden = draft.questions.length === 0;
   followUpPanel.hidden = false;
-  element("follow-up-heading").focus();
 }
 
 for (const sample of samples) {
@@ -262,21 +358,19 @@ for (const sample of samples) {
 showSample(samples[0]);
 
 extractButton.addEventListener("click", () => {
-  if (!reviews.has(selected.id)) {
-    const tasks = previewLocalItems(selected.text).map((item) => ({ ...item, id: ++nextTaskId }));
-    reviews.set(selected.id, { tasks, attemptedSave: false });
-    showSample(selected);
-    reviewStatus.textContent = `${tasks.length} suggested ${tasks.length === 1 ? "task" : "tasks"} ready to review.`;
-  }
   element("review-heading").focus();
 });
+
+for (const metric of chartMetrics) {
+  chartButtons[metric].addEventListener("click", () => inspectMetric(metric));
+}
 
 addButton.addEventListener("click", () => {
   const review = reviews.get(selected.id);
   if (!review || review.tasks.length >= MAX_TASKS) return;
   const id = ++nextTaskId;
   review.tasks.push({ id, title: "", owner: null, due: null, sourceQuote: null });
-  reportEdit();
+  reportEdit(review);
   renderTasks(review);
   focusTitle(id);
 });
@@ -297,16 +391,26 @@ form.addEventListener("submit", (event) => {
     owner: owner?.trim() || null,
     due: due?.trim() || null,
   }));
-  reviewStatus.textContent = `Saved ${reviewed.length} ${reviewed.length === 1 ? "task" : "tasks"} for this demo.`;
-  showFollowUp(buildDemoFollowUp(selected, reviewed));
+  review.savedDraft = buildDemoFollowUp(selected, reviewed);
+  review.needsSave = false;
+  reviewStatus.textContent = savedMessage(reviewed.length);
+  renderDashboard(review);
+  showFollowUp(review.savedDraft);
+  element("follow-up-heading").focus();
 });
 
 copyButton.addEventListener("click", async () => {
-  if (!savedDraft) return;
+  const review = reviews.get(selected.id);
+  const draft = review?.savedDraft;
+  if (!draft || review.needsSave) return;
+  let message: string;
   try {
-    await navigator.clipboard.writeText(formatDemoFollowUp(savedDraft));
-    copyStatus.textContent = "Draft copied.";
+    await navigator.clipboard.writeText(formatDemoFollowUp(draft));
+    message = "Draft copied.";
   } catch {
-    copyStatus.textContent = "Clipboard unavailable. You can select and copy the draft text.";
+    message = "Clipboard unavailable. You can select and copy the draft text.";
+  }
+  if (reviews.get(selected.id) === review && review.savedDraft === draft && !review.needsSave) {
+    copyStatus.textContent = message;
   }
 });

@@ -3,90 +3,158 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Try Meeting Follow-up with sample meeting notes. Review extracted tasks and see a follow-up drafted with Gemma 4.">
-  <meta name="theme-color" content="#101f3e">
+  <meta name="description" content="Turn meeting notes into a checklist you can trace back to the source. Try local extraction and review an example follow-up.">
+  <meta name="theme-color" content="#f5f4fb">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Meeting Follow-up · Interactive demo</title>
+  <title>Meeting Follow-up · Action Item Extractor</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./demo/browser.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to workspace</a>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <span class="brand">
+      <a class="brand" href="#main">
         <span class="brand-mark" aria-hidden="true">✓</span>
         Meeting Follow-up
-      </span>
+      </a>
+      <nav class="top-nav" aria-label="Workspace sections">
+        <a href="#overview">Overview</a>
+        <a href="#review">Checklist</a>
+      </nav>
       <a class="source-link" href="https://github.com/SorinC6/Action-Item-Extractor" target="_blank" rel="noopener noreferrer">GitHub source</a>
     </div>
   </header>
 
-  <main class="shell">
+  <main class="shell" id="main">
     <header class="intro">
-      <h1>Meeting action items</h1>
-      <p>Turn meeting notes into a checklist you can verify, edit, and share.</p>
-      <noscript><p>Enable JavaScript to run the local extraction demo.</p></noscript>
+      <div class="intro-content">
+        <p class="privacy-note"><span aria-hidden="true"></span>Runs in your browser</p>
+        <h1>Turn meeting notes<br class="hero-break"> into action.</h1>
+        <p>Review every suggestion against the original transcript, fill in missing details, and share a follow-up.</p>
+        <button class="button button-hero" id="extract-button" type="button">Review checklist</button>
+      </div>
+      <div class="intro-art" aria-hidden="true">
+        <div class="art-orbit"></div>
+        <div class="art-transcript"><i></i><i></i><i></i><i></i></div>
+        <div class="art-checklist">
+          <div class="art-check-heading"></div>
+          <div class="art-row"><b>✓</b><i></i></div>
+          <div class="art-row"><b>✓</b><i></i></div>
+          <div class="art-row"><b></b><i></i></div>
+        </div>
+        <span class="art-sparkle">✦</span>
+        <span class="art-sparkle small">✦</span>
+      </div>
     </header>
 
-    <div class="workspace">
-      <section class="panel source-panel" aria-labelledby="sample-heading">
+    <noscript><p class="panel">Enable JavaScript to run the local extraction demo.</p></noscript>
+
+    <section id="overview" aria-labelledby="overview-heading">
+      <div class="section-heading">
+        <div>
+          <h2 id="overview-heading">Meeting overview</h2>
+          <p id="sample-name">Release planning</p>
+        </div>
+        <p class="workflow-step" id="workflow-step">Review in progress</p>
+      </div>
+      <dl class="metrics" aria-label="Action item summary">
+        <div class="metric">
+          <dt>Action items<span class="metric-icon tasks-icon" aria-hidden="true">✓</span></dt>
+          <dd id="metric-tasks">0</dd>
+        </div>
+        <div class="metric">
+          <dt>With an owner<span class="metric-icon owners-icon" aria-hidden="true">◎</span></dt>
+          <dd id="metric-owners">0</dd>
+        </div>
+        <div class="metric">
+          <dt>With a deadline<span class="metric-icon deadlines-icon" aria-hidden="true">◷</span></dt>
+          <dd id="metric-deadlines">0</dd>
+        </div>
+        <div class="metric">
+          <dt>Need details<span class="metric-icon details-icon" aria-hidden="true">!</span></dt>
+          <dd id="metric-needs-detail">0</dd>
+        </div>
+      </dl>
+
+      <div class="workspace">
+        <section class="panel source-panel" aria-labelledby="sample-heading">
+          <div class="panel-heading">
+            <h2 id="sample-heading">Meeting notes</h2>
+            <p>Choose a sample transcript.</p>
+          </div>
+          <fieldset class="sample-control">
+            <legend class="sr-only">Choose a sample transcript</legend>
+            <div class="sample-options" id="sample-picker"></div>
+          </fieldset>
+          <div class="transcript">
+            <p id="transcript-label">Original transcript</p>
+            <pre id="source-notes" tabindex="0" aria-labelledby="transcript-label"></pre>
+          </div>
+        </section>
+
+        <section class="panel coverage-panel" aria-labelledby="coverage-heading">
+          <div class="panel-heading">
+            <h2 id="coverage-heading">Task coverage</h2>
+            <p>Select a row to jump to the corresponding task.</p>
+          </div>
+          <div class="chart">
+            <button type="button" class="chart-row owners-row" id="chart-owners">
+              <span class="bar-label">Owner assigned</span>
+              <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
+              <span class="bar-value">0 / 0</span>
+            </button>
+            <button type="button" class="chart-row deadlines-row" id="chart-deadlines">
+              <span class="bar-label">Deadline set</span>
+              <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
+              <span class="bar-value">0 / 0</span>
+            </button>
+            <button type="button" class="chart-row source-row" id="chart-source">
+              <span class="bar-label">Source linked</span>
+              <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
+              <span class="bar-value">0 / 0</span>
+            </button>
+          </div>
+          <p id="chart-summary" class="chart-summary"></p>
+          <p id="insights-status" class="sr-only" role="status"></p>
+        </section>
+      </div>
+    </section>
+
+    <div id="review" class="review-slot">
+      <section class="panel review-placeholder" aria-labelledby="workflow-heading">
         <div class="panel-heading">
-          <h2 id="sample-heading">Meeting notes</h2>
-          <p>Try one of the sample transcripts.</p>
-        </div>
-        <fieldset class="sample-control">
-          <legend class="sr-only">Choose a sample transcript</legend>
-          <div class="sample-options" id="sample-picker"></div>
-        </fieldset>
-        <div class="transcript">
-          <p id="transcript-label">Original transcript</p>
-          <pre id="source-notes" tabindex="0" aria-labelledby="transcript-label"></pre>
-        </div>
-        <div class="source-actions">
-          <p>Extraction runs in your browser. Edits stay in this tab.</p>
-          <button class="button button-primary" id="extract-button" type="button">Extract action items</button>
+          <h2 id="workflow-heading">Review action items</h2>
+          <p>Choose a transcript to review the suggested tasks.</p>
         </div>
       </section>
 
-      <div class="review-slot">
-        <section class="panel review-placeholder" aria-labelledby="workflow-heading">
-          <div class="panel-heading">
-            <h2 id="workflow-heading">Review action items</h2>
-            <p>Check where each suggestion came from before saving.</p>
+      <section class="panel" id="review-panel" aria-labelledby="review-heading" hidden>
+        <div class="panel-heading">
+          <div class="review-heading-row">
+            <h2 id="review-heading" tabindex="-1">Review action items</h2>
+            <span class="task-count" id="task-count"></span>
           </div>
-          <div class="review-empty">
-            <span class="empty-mark" aria-hidden="true">✓</span>
-            <p>Extract action items to edit the checklist and see the original quote behind each task.</p>
+          <p>Check the source quotes and edit, add, or remove tasks before saving.</p>
+        </div>
+        <form id="review-form" novalidate>
+          <p class="review-errors" id="review-errors" role="alert" hidden></p>
+          <div class="review-tasks" id="review-tasks"></div>
+          <div class="review-actions">
+            <button class="button button-secondary" id="add-task" type="button">Add task</button>
+            <button class="button button-primary" id="save-checklist" type="submit">Save checklist &amp; view follow-up</button>
           </div>
-        </section>
-
-        <section class="panel" id="review-panel" aria-labelledby="review-heading" hidden>
-          <div class="panel-heading">
-            <div class="review-heading-row">
-              <h2 id="review-heading" tabindex="-1">Review action items</h2>
-              <span class="task-count" id="task-count"></span>
-            </div>
-            <p>Check each task against its source quote before saving.</p>
-          </div>
-          <form id="review-form" novalidate>
-            <p class="review-errors" id="review-errors" role="alert" hidden></p>
-            <div class="review-tasks" id="review-tasks"></div>
-            <div class="review-actions">
-              <button class="button button-secondary" id="add-task" type="button">Add task</button>
-              <button class="button button-primary" id="save-checklist" type="submit">Save checklist &amp; view follow-up</button>
-            </div>
-          </form>
-        </section>
-        <p id="review-status" class="status" role="status"></p>
-      </div>
+        </form>
+      </section>
+      <p id="review-status" class="status" role="status"></p>
     </div>
 
     <section class="panel follow-up" id="follow-up-panel" aria-labelledby="follow-up-heading" hidden>
       <div class="follow-up-header">
         <div>
           <h2 id="follow-up-heading" tabindex="-1">Follow-up draft</h2>
-          <p>Recorded AI draft from Gemma 4 E4B. The checklist below reflects your edits.</p>
+          <p>Example wording from Gemma 4 E4B. The checklist reflects your saved edits.</p>
         </div>
         <button class="button button-secondary" id="copy-draft" type="button">Copy draft</button>
       </div>
@@ -107,6 +175,8 @@
       </div>
       <p id="copy-status" class="status" role="status"></p>
     </section>
+
+    <footer class="footer"><p>Sample workspace. Your review stays in this tab.</p></footer>
   </main>
 </body>
 </html>
