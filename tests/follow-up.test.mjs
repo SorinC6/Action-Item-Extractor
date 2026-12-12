@@ -170,4 +170,12 @@ test("production app and worker handle retries, verified citations and private n
   assert.match(failed.error, /cited an unknown, complete, or repeated action item/);
   assert.deepEqual(failed.draft, result.draft, "a failed refresh must preserve the previous draft");
   assert.equal(provider.requests.length, 3);
+
+  provider.reply({ body: completionBody(JSON.stringify({ ...good, questions: [] })) });
+  const { followUp: emptyRegeneration } = await request(path, 202, queueOptions);
+  const emptyDraftFailure = await eventually(path, (job) => job.id === emptyRegeneration.id && job.status === "failed");
+  assert.equal(emptyDraftFailure.attempts, 1);
+  assert.match(emptyDraftFailure.error, /did not ask a question/);
+  assert.deepEqual(emptyDraftFailure.draft, result.draft);
+  assert.equal(provider.requests.length, 4);
 });

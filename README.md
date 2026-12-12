@@ -33,7 +33,7 @@ SQLite uses `data/action-items.sqlite` by default. If you set `DATABASE_PATH`, u
 
 - **Preview.** `POST /notes/preview` extracts action items and returns their verbatim source quotes. Preview creates no database entry.
 - **Review and save.** `POST /api/notes` saves the note and corrected checklist in one SQLite transaction. Retrying the same save returns the existing note. The results panel reads the saved checklist and supports completion toggles.
-- **Draft.** An explicit request adds a job to the SQLite queue. The worker validates the model's JSON and checks that every question cites an open item with incomplete details. The recap uses saved checklist fields.
+- **Draft.** An explicit request adds a job to the SQLite queue. The worker validates the model's JSON and requires at least one question when an owner or deadline is missing. Every question must cite a different open item with incomplete details. The recap uses saved checklist fields.
 - **Recover.** Jobs can survive a restart and an expired lease can be reclaimed. Temporary failures get up to three attempts with backoff and a 15-second timeout per attempt. A failed regeneration keeps the previous successful draft.
 
 The original `POST /notes/extract` endpoint also supports direct extraction and save for API clients.
