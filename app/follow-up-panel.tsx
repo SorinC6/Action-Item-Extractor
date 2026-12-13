@@ -83,6 +83,7 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
   const postController = useRef<AbortController | null>(null);
   const url = `/api/notes/${encodeURIComponent(noteId)}/follow-up`;
   const disclosureId = `follow-up-disclosure-${noteId}`;
+  const staleNoticeId = `follow-up-stale-${noteId}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,9 +134,12 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
   const active = isActive(followUp);
   const draft = followUp?.draft ?? null;
   const citedItems = new Map(draft?.items.map((item) => [item.id, item]));
-  const stale = draft && (
+  const stale = draft !== null && (
     draft.items.length !== openItems.length ||
-    openItems.some((item) => !citedItems.has(item.id))
+    openItems.some(({ id, title, owner, due }) => {
+      const source = citedItems.get(id);
+      return !source || source.title !== title || source.owner !== owner || source.due !== due;
+    })
   );
   const cannotRequest = checking || submitting || active || savingItems ||
     openItems.length === 0 || Boolean(requestError);
@@ -238,8 +242,8 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
         </div>
       )}
       {stale && (
-        <p className="follow-up-notice">
-          The checklist changed since this draft was requested. Regenerate to use the current open items.
+        <p className="follow-up-notice" id={staleNoticeId}>
+          The checklist changed since this draft was requested. Regenerate the draft before copying it.
         </p>
       )}
       {draft && <p className="follow-up-notice">Review the draft before sharing it.</p>}
@@ -248,7 +252,13 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
       )}
       <div className="follow-up-actions">
         {draft && (
-          <button type="button" className="secondary-button" onClick={() => void copyDraft(draft)}>
+          <button
+            type="button"
+            className="secondary-button"
+            aria-describedby={stale ? staleNoticeId : undefined}
+            disabled={stale || savingItems}
+            onClick={() => void copyDraft(draft)}
+          >
             Copy draft
           </button>
         )}
@@ -267,7 +277,7 @@ function FollowUpContent({ noteId, items, savingItems, formatDue }: Props) {
           <button type="button" className="text-button" onClick={checkAgain}>Check status</button>
         )}
       </div>
-      <p className="follow-up-notice" role="status">{copyStatus}</p>
+      <p className="follow-up-notice" role="status">{stale || savingItems ? "" : copyStatus}</p>
     </div>
   );
 }
