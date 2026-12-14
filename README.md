@@ -57,7 +57,9 @@ With a model configured, run the follow-up evaluator on four synthetic checklist
 npm run eval:follow-up
 ```
 
-This command checks the local recap and calls the configured provider for three cases with missing details. It reports accepted drafts, latency, and how many eligible items received a clarification question. The evaluation fails if a draft is rejected or any model case has no clarification question. These checks cover output structure and valid item references. Writing quality and the relevance of each question still need review.
+The evaluation expects a local draft for the complete checklist and a model draft for each of the three cases with missing details. It compares every recap against the original checklist, including task order, owners and deadlines. A question that cites an unknown, fully specified or repeated item rejects the entire draft. Rejected drafts contribute zero to coverage.
+
+The report shows latency and how many distinct tasks received a clarification question. Each model case needs at least one valid question to pass. For example, asking about one of three incomplete tasks passes that case with 1/3 coverage. Review the wording and relevance of each question separately.
 
 To check the same workflow with scripted responses from a local fixture, run `node scripts/evaluate-follow-up.mjs --fixture`. This needs no provider configuration and exercises the adapter and coverage check without measuring live model quality or latency.
 
