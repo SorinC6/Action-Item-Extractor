@@ -2,7 +2,7 @@
 
 Turn meeting notes and rough transcripts into a reviewed checklist. Each suggested action shows the passage it came from. After saving the checklist, you can ask an AI model to draft a follow-up and identify missing owners or deadlines.
 
-[Try the interactive demo](https://sorinc6.github.io/Action-Item-Extractor/). Pick a sample, extract tasks in the browser, and edit the checklist before viewing a follow-up. The demo replays a draft generated with local Gemma 4 E4B for each sample. Your edits update the recap in the current tab.
+[Try the interactive demo](https://sorinc6.github.io/Action-Item-Extractor/). Pick a sample meeting. Select an underlined quote to edit its task, or select **Need details** to jump to the first missing owner or deadline. Save the checklist to preview the follow-up. The demo replays a draft generated with local Gemma 4 E4B for each sample. Your edits update the recap in the current tab.
 
 ## Try it locally
 

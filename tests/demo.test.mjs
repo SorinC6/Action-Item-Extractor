@@ -19,6 +19,10 @@ const expectedFiles = [
   "demo/draft.js",
   "demo/samples.js",
   "favicon.svg",
+  "fonts/bricolage-license.txt",
+  "fonts/bricolage.woff2",
+  "fonts/dm-sans-license.txt",
+  "fonts/dm-sans.woff2",
   "index.html",
   "lib/contracts.js",
   "lib/local-extraction.js",
@@ -37,8 +41,8 @@ test("the public bundle contains portable assets and no app backend files", () =
   assert.deepEqual(files, expectedFiles);
 
   const html = readFileSync(join(bundle, "index.html"), "utf8");
-  assert.match(html, /<script\b[^>]*type="module"[^>]*src="\.\/demo\/browser\.js"/);
-  assert.match(html, /<link\b[^>]*rel="stylesheet"[^>]*href="\.\/styles\.css"/);
+  assert.match(html, /<script\b[^>]*type="module"[^>]*src="\.\/demo\/browser\.js\?v=[0-9a-f]{12}"/);
+  assert.match(html, /<link\b[^>]*rel="stylesheet"[^>]*href="\.\/styles\.css\?v=[0-9a-f]{12}"/);
 
   for (const file of files.filter((name) => name.endsWith(".js"))) {
     const source = readFileSync(join(bundle, file), "utf8");
@@ -48,6 +52,20 @@ test("the public bundle contains portable assets and no app backend files", () =
       assert.ok(files.includes(relative(bundle, resolve(bundle, dirname(file), path))),
         `Module import in ${file} must resolve to a published file: ${path}`);
     }
+  }
+});
+
+test("the public illustration and fonts ship locally with playback controls", () => {
+  const page = readFileSync(join(bundle, "index.html"), "utf8");
+  assert.match(page, /<svg class="notebook"/);
+  assert.match(page, /id="motion"[^>]+aria-label="Pause animation"/);
+  assert.match(page, /font-src 'self'/);
+  const css = readFileSync(join(bundle, "styles.css"), "utf8");
+  assert.match(css, /prefers-reduced-motion/);
+  for (const font of ["bricolage", "dm-sans"]) {
+    const file = `fonts/${font}.woff2`;
+    assert.ok(css.includes(file) && page.includes(file));
+    assert.equal(readFileSync(join(bundle, file)).toString("ascii", 0, 4), "wOF2");
   }
 });
 

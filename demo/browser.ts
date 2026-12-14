@@ -90,6 +90,13 @@ function hasCoverage(task: ReviewTask, metric: CoverageMetric) {
   return Boolean(task[metric]?.trim()) && !reviewFieldError(metric, task[metric]);
 }
 
+function updateCount(counter: HTMLElement, value: number) {
+  if (counter.textContent === String(value)) return;
+  counter.textContent = String(value);
+  counter.classList.add("updated");
+  counter.onanimationend = () => counter.classList.remove("updated");
+}
+
 function renderDashboard({ tasks, savedDraft, needsSave }: Review) {
   const total = tasks.length;
   const coverage = {
@@ -98,14 +105,16 @@ function renderDashboard({ tasks, savedDraft, needsSave }: Review) {
     source: tasks.filter((task) => hasCoverage(task, "source")).length,
   };
   const complete = tasks.filter((task) => hasCoverage(task, "owner") && hasCoverage(task, "due")).length;
-  metricTasks.textContent = String(total);
-  metricOwners.textContent = String(coverage.owner);
-  metricDeadlines.textContent = String(coverage.due);
-  metricNeedsDetail.textContent = String(total - complete);
+  updateCount(metricTasks, total);
+  updateCount(metricOwners, coverage.owner);
+  updateCount(metricDeadlines, coverage.due);
+  updateCount(metricNeedsDetail, total - complete);
   chartSummary.textContent = total
     ? `${complete} of ${total} tasks ${complete === 1 ? "has" : "have"} both an owner and a deadline.`
     : "Add a task to see its coverage.";
-  workflowStep.textContent = savedDraft && !needsSave ? "Checklist saved" : "Review checklist";
+  const saved = Boolean(savedDraft && !needsSave);
+  workflowStep.classList.toggle("saved", saved);
+  workflowStep.textContent = saved ? "Checklist saved" : "In review";
 
   for (const metric of chartMetrics) {
     const button = chartButtons[metric];
@@ -223,8 +232,32 @@ function focusTitle(id?: number) {
   target?.focus();
 }
 
+// Rebuild links on structural changes only. Preserve every character of the sample,
+// including whitespace and unrecognized lines, even when a suggestion is removed.
+function linkTranscript(text: string, tasks: ReviewTask[]) {
+  const fragment = document.createDocumentFragment();
+  let cursor = 0;
+  tasks.forEach(({ sourceQuote, id }, index) => {
+    if (!sourceQuote) return;
+    const start = text.indexOf(sourceQuote, cursor);
+    if (start < 0) return;
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "quote-link";
+    link.textContent = sourceQuote;
+    link.title = "Review task " + (index + 1);
+    link.setAttribute("aria-controls", fieldId(id, "title"));
+    link.addEventListener("click", () => focusTitle(id));
+    fragment.append(text.slice(cursor, start), link);
+    cursor = start + sourceQuote.length;
+  });
+  fragment.append(text.slice(cursor));
+  notes.replaceChildren(fragment);
+}
+
 function renderTasks(review: Review) {
   const { tasks } = review;
+  linkTranscript(selected.text, tasks);
   taskList.replaceChildren();
   taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
   addButton.disabled = tasks.length >= MAX_TASKS;
@@ -290,7 +323,6 @@ function renderTasks(review: Review) {
 function showSample(sample: DemoSample) {
   selected = sample;
   sampleName.textContent = sample.name;
-  notes.textContent = sample.text;
   notes.scrollTop = 0;
   insightsStatus.textContent = "";
   let review = reviews.get(sample.id);
@@ -300,7 +332,6 @@ function showSample(sample: DemoSample) {
     reviews.set(sample.id, review);
   }
   reviewPanel.hidden = false;
-  extractButton.textContent = "Review checklist";
   renderTasks(review);
 
   if (review.savedDraft && !review.needsSave) {
@@ -355,7 +386,48 @@ for (const sample of samples) {
   picker.append(label);
 }
 
+const motion = element<HTMLButtonElement>("motion");
+motion.hidden = false;
+motion.addEventListener("click", () => {
+  const paused = motion.closest(".intro-art")?.classList.toggle("paused");
+  motion.setAttribute("aria-label", paused ? "Play animation" : "Pause animation");
+});
+
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-jump]")) {
+  button.addEventListener("click", () => {
+    const kind = button.dataset.jump;
+    const tasks = reviews.get(selected.id)?.tasks;
+    if (!tasks?.length) return focusTitle();
+    if (kind === "owner" || kind === "due") return inspectMetric(kind);
+    if (kind === "details") {
+      const task = tasks.find((item) => !hasCoverage(item, "owner") || !hasCoverage(item, "due"));
+      if (task) {
+        const missing = hasCoverage(task, "owner") ? "due" : "owner";
+        element(fieldId(task.id, missing)).focus();
+        return;
+      }
+    }
+    element("review-heading").focus();
+  });
+}
+
+const nav = document.querySelectorAll<HTMLAnchorElement>(".top-nav a");
+const reviewSection = element("review");
+let activeSection = "";
+function markSection() {
+  const current = reviewSection.getBoundingClientRect().top < window.innerHeight * 0.45 ? "#review" : "#overview";
+  if (current === activeSection) return;
+  activeSection = current;
+  for (const link of nav) {
+    if (link.hash === current) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+
 showSample(samples[0]);
+markSection();
+window.addEventListener("scroll", markSection, { passive: true });
+window.addEventListener("resize", markSection);
 
 extractButton.addEventListener("click", () => {
   element("review-heading").focus();
