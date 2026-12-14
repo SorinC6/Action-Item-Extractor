@@ -4,11 +4,12 @@ import {
   reviewFieldError,
   type ExtractedItem,
 } from "../lib/contracts.ts";
-import { previewLocalItems } from "../lib/local-extraction.ts";
-import { buildDemoFollowUp, formatDemoFollowUp } from "./draft.ts";
-import { samples, type DemoSample } from "./samples.ts";
+import { previewWithOffsets } from "../lib/local-extraction.ts";
+import { setupEditor, element } from "./editor.ts";
+import { buildDemoFollowUp, formatDemoFollowUp, type Transcript } from "./draft.ts";
+import { samples } from "./samples.ts";
 
-type ReviewTask = ExtractedItem & { id: number; sourceQuote: string | null };
+type ReviewTask = ExtractedItem & { id: number; sourceQuote: string | null; sourceStart: number | null };
 type FollowUp = ReturnType<typeof buildDemoFollowUp>;
 type Review = {
   tasks: ReviewTask[];
@@ -18,15 +19,12 @@ type Review = {
 };
 type CoverageMetric = "owner" | "due" | "source";
 
-function element<T extends HTMLElement>(id: string) {
-  const target = document.getElementById(id);
-  if (!target) throw new Error(`Missing demo element: ${id}`);
-  return target as T;
-}
-
 const picker = element<HTMLElement>("sample-picker");
 const notes = element<HTMLElement>("source-notes");
-const extractButton = element<HTMLButtonElement>("extract-button");
+const editSource = element<HTMLButtonElement>("edit-source");
+const editorPanel = element("editor");
+const examplesButton = element("examples");
+const customButton = element("custom");
 const reviewPanel = element<HTMLElement>("review-panel");
 const form = element<HTMLFormElement>("review-form");
 const taskList = element<HTMLElement>("review-tasks");
@@ -58,7 +56,8 @@ const chartButtons = {
 };
 const chartMetrics = ["owner", "due", "source"] as const;
 
-let selected: DemoSample;
+let selected: Transcript;
+let lastExample = samples[0];
 const reviews = new Map<string, Review>();
 let nextTaskId = 0;
 
@@ -68,7 +67,7 @@ function clearPreview() {
 }
 
 function savedMessage(count: number) {
-  return `Saved ${count} ${count === 1 ? "task" : "tasks"} for this demo.`;
+  return `Saved ${count} ${count === 1 ? "task" : "tasks"} in this tab.`;
 }
 
 const refreshDraftMessage = "Checklist changed. Save it again to refresh the follow-up.";
@@ -197,6 +196,7 @@ function taskField(review: Review, task: ReviewTask, name: keyof ExtractedItem, 
   input.id = id;
   input.value = task[name] ?? "";
   input.placeholder = placeholder;
+  input.spellcheck = false;
   field.append(label);
   let titleMirror: HTMLSpanElement | undefined;
 
@@ -232,25 +232,38 @@ function focusTitle(id?: number) {
   target?.focus();
 }
 
-// Rebuild links on structural changes only. Preserve every character of the sample,
-// including whitespace and unrecognized lines, even when a suggestion is removed.
+// A single sentence can yield several actions. Cycle through them without
+// duplicating the quoted text or losing unrecognized lines between quotes.
 function linkTranscript(text: string, tasks: ReviewTask[]) {
+  const ranges: { start: number; end: number; ids: number[]; first: number }[] = [];
+  for (const [index, { sourceQuote, sourceStart: start, id }] of tasks.entries()) {
+    if (!sourceQuote || start === null) continue;
+    const previous = ranges.at(-1);
+    const end = start + sourceQuote.length;
+    if (previous && start < previous.end) {
+      previous.start = Math.min(previous.start, start);
+      previous.ids.push(id);
+      previous.end = Math.max(previous.end, end);
+    } else {
+      ranges.push({ start, end, ids: [id], first: index + 1 });
+    }
+  }
+
   const fragment = document.createDocumentFragment();
   let cursor = 0;
-  tasks.forEach(({ sourceQuote, id }, index) => {
-    if (!sourceQuote) return;
-    const start = text.indexOf(sourceQuote, cursor);
-    if (start < 0) return;
+  for (const { start, end, ids, first } of ranges) {
     const link = document.createElement("button");
     link.type = "button";
     link.className = "quote-link";
-    link.textContent = sourceQuote;
-    link.title = "Review task " + (index + 1);
-    link.setAttribute("aria-controls", fieldId(id, "title"));
-    link.addEventListener("click", () => focusTitle(id));
+    link.textContent = text.slice(start, end);
+    link.title = ids.length === 1 ? `Review task ${first}`
+      : `Review tasks ${first}–${first + ids.length - 1}. Select again for the next task.`;
+    link.setAttribute("aria-controls", ids.map((id) => fieldId(id, "title")).join(" "));
+    let next = 0;
+    link.addEventListener("click", () => focusTitle(ids[next++ % ids.length]));
     fragment.append(text.slice(cursor, start), link);
-    cursor = start + sourceQuote.length;
-  });
+    cursor = end;
+  }
   fragment.append(text.slice(cursor));
   notes.replaceChildren(fragment);
 }
@@ -259,14 +272,14 @@ function renderTasks(review: Review) {
   const { tasks } = review;
   linkTranscript(selected.text, tasks);
   taskList.replaceChildren();
-  taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
+  taskCount.textContent = `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}${tasks.length === MAX_TASKS ? " · limit reached" : ""}`;
   addButton.disabled = tasks.length >= MAX_TASKS;
   saveButton.disabled = tasks.length === 0;
   renderDashboard(review);
   if (tasks.length === 0) {
     const message = document.createElement("p");
     message.className = "review-empty";
-    message.textContent = "Add a task to continue.";
+    message.textContent = "No tasks yet. Add one below or edit the notes to include a clear action.";
     taskList.append(message);
     showFieldErrors(review);
     return;
@@ -320,14 +333,40 @@ function renderTasks(review: Review) {
   showFieldErrors(review);
 }
 
-function showSample(sample: DemoSample) {
+function setMode(mode: "examples" | "editor" | "custom") {
+  const editing = mode === "editor";
+  const examples = mode === "examples";
+  examplesButton.setAttribute("aria-pressed", String(examples));
+  customButton.setAttribute("aria-pressed", String(!examples));
+  element("example-list").hidden = !examples;
+  element("results").hidden = editing;
+  editorPanel.hidden = !editing;
+  reviewSection.hidden = editing;
+  const target = nav[1];
+  target.href = editing ? "#preview" : "#review";
+  target.textContent = editing ? "Preview" : "Checklist";
+  clearPreview();
+  markSection();
+}
+
+function showSample(sample: Transcript) {
   selected = sample;
+  if (sample.draftSource === "local") {
+    setMode("custom");
+    editSource.textContent = "Edit notes";
+    element("case-tip").textContent = "Select an underlined quote to jump to its task.";
+  } else {
+    lastExample = sample;
+    setMode("examples");
+    editSource.textContent = "Edit a copy";
+    element("case-tip").textContent = sample.tip;
+  }
   sampleName.textContent = sample.name;
-  notes.scrollTop = 0;
+  notes.parentElement!.scrollTop = 0;
   insightsStatus.textContent = "";
   let review = reviews.get(sample.id);
   if (!review) {
-    const tasks = previewLocalItems(sample.text).map((item) => ({ ...item, id: ++nextTaskId }));
+    const tasks = previewWithOffsets(sample.text).map((item) => ({ ...item, id: ++nextTaskId }));
     review = { tasks, attemptedSave: false, savedDraft: null, needsSave: false };
     reviews.set(sample.id, review);
   }
@@ -345,6 +384,10 @@ function showSample(sample: DemoSample) {
 }
 
 function showFollowUp(draft: FollowUp) {
+  element("draft-origin").textContent = selected.draftSource === "local"
+    ? "Built in your browser from the reviewed tasks and their missing details."
+    : selected.draftSource === "example" ? "Example follow-up with your reviewed checklist."
+    : "Recorded Gemma 4 E4B example with your reviewed checklist.";
   draftSubject.textContent = draft.subject;
   draftIntroduction.textContent = draft.introduction;
   draftItems.replaceChildren();
@@ -415,7 +458,8 @@ const nav = document.querySelectorAll<HTMLAnchorElement>(".top-nav a");
 const reviewSection = element("review");
 let activeSection = "";
 function markSection() {
-  const current = reviewSection.getBoundingClientRect().top < window.innerHeight * 0.45 ? "#review" : "#overview";
+  const section = editorPanel.hidden ? reviewSection : element("preview");
+  const current = section.getBoundingClientRect().top < window.innerHeight * 0.45 ? nav[1].hash : "#overview";
   if (current === activeSection) return;
   activeSection = current;
   for (const link of nav) {
@@ -429,8 +473,42 @@ markSection();
 window.addEventListener("scroll", markSection, { passive: true });
 window.addEventListener("resize", markSection);
 
-extractButton.addEventListener("click", () => {
-  element("review-heading").focus();
+const editor = setupEditor({
+  start: () => setMode("editor"),
+  review: (source) => {
+    showSample(source);
+    if (reviews.get(source.id)?.tasks.length) {
+      element("review-heading").focus({ preventScroll: true });
+      reviewSection.scrollIntoView({ block: "start" });
+    } else {
+      focusTitle();
+    }
+  },
+  discard: () => {
+    reviews.delete("custom");
+    if (selected.draftSource === "local") {
+      selected = lastExample;
+      notes.replaceChildren();
+      taskList.replaceChildren();
+    }
+    draftItems.replaceChildren();
+    questionList.replaceChildren();
+  },
+});
+
+function openExamples() {
+  showSample(lastExample);
+  element("overview").scrollIntoView({ block: "start" });
+  picker.querySelector<HTMLInputElement>("input:checked")?.focus({ preventScroll: true });
+}
+
+element("write-notes").addEventListener("click", editor.open);
+element("explore").addEventListener("click", openExamples);
+examplesButton.addEventListener("click", openExamples);
+customButton.addEventListener("click", editor.open);
+editSource.addEventListener("click", () => {
+  if (selected.draftSource === "local") editor.open();
+  else editor.copyExample(selected.text);
 });
 
 for (const metric of chartMetrics) {
@@ -441,7 +519,7 @@ addButton.addEventListener("click", () => {
   const review = reviews.get(selected.id);
   if (!review || review.tasks.length >= MAX_TASKS) return;
   const id = ++nextTaskId;
-  review.tasks.push({ id, title: "", owner: null, due: null, sourceQuote: null });
+  review.tasks.push({ id, title: "", owner: null, due: null, sourceQuote: null, sourceStart: null });
   reportEdit(review);
   renderTasks(review);
   focusTitle(id);

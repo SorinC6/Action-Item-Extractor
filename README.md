@@ -2,7 +2,11 @@
 
 Turn meeting notes and rough transcripts into a reviewed checklist. Each suggested action shows the passage it came from. After saving the checklist, you can ask an AI model to draft a follow-up and identify missing owners or deadlines.
 
-[Try the interactive demo](https://sorinc6.github.io/Action-Item-Extractor/). Pick a sample meeting. Select an underlined quote to edit its task, or select **Need details** to jump to the first missing owner or deadline. Save the checklist to preview the follow-up. The demo replays a draft generated with local Gemma 4 E4B for each sample. Your edits update the recap in the current tab.
+[Try the interactive demo](https://sorinc6.github.io/Action-Item-Extractor/). Select **Use my notes** to paste or write English notes, or explore six examples. **Daily standup** shows how repeated updates become one task. **Event setup** skips checked items. Select **Edit a copy** to change an example and watch the results update.
+
+Select a task in the live preview to highlight the original line. Choose **Review tasks** to check the source quotes or **Need details** to jump to a missing owner or deadline. Save the checklist to copy a follow-up based on the tasks you reviewed.
+
+The public demo processes up to 12,000 characters and suggests up to 40 tasks. Your text and edits stay in memory in this tab and disappear on reload. For your own notes, the demo builds the recap and questions locally without a model.
 
 ## Try it locally
 
@@ -69,7 +73,7 @@ A local run with Gemma 4 E4B via llama.cpp accepted **3 of 3** model drafts and 
 
 ### Recruiter demo
 
-GitHub Pages serves the isolated sample demo from the static bundle in `dist/demo`. The bundle uses the same local parser as the workspace and contains sample notes, recorded model drafts, and browser assets. It runs without a server or API key. The Pages workflow builds and tests the demo on updates to its source on `main`.
+GitHub Pages serves a static bundle from `dist/demo` with the same local parser as the workspace. Release planning, customer handoff and support triage replay drafts recorded with local Gemma 4 E4B. The three other examples use written sample drafts. All six use your reviewed checklist and remove recorded questions when the corresponding tasks change. The demo has no backend, model calls or API keys. The Pages workflow tests and publishes demo changes on `main`.
 
 ```sh
 npm run build:demo
