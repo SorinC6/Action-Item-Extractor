@@ -1,0 +1,100 @@
+<svg class="notebook" viewBox="0 0 560 390" fill="none" stroke="#1b1921" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="glint" d="M0 -24 C3 -7 7 -4 21 0 C7 4 3 7 0 24 C-3 7 -7 4 -21 0 C-7 -4 -3 -7 0 -24Z"/>
+    <g id="ring">
+      <circle r="8" fill="#1b1921" stroke="none"/>
+      <rect x="-5.5" y="-35" width="11" height="38" rx="5.5" fill="#1b1921" stroke-width="2"/>
+      <path d="M-2 -28v11" stroke="white" stroke-width="2.4"/>
+    </g>
+    <g id="sneaker">
+      <!-- Ribbed sock, padded collar, laces, toe cap and sole. -->
+      <path d="M-12 -20H13L15 10H-15Z" fill="#fffdf7"/>
+      <path d="M-13 -13H13 M-14 -6H14" stroke-width="3" stroke="#7054eb"/>
+      <path d="M-20 1Q-9 -6 15 -3L42 11Q69 9 75 29L74 36Q52 42 -20 36Q-25 16 -20 1Z" fill="#8061f7"/>
+      <path d="M-20 3Q-2 0 12 4L23 10M-20 16Q-8 15 -6 29" stroke-width="3"/>
+      <path d="M45 12Q61 8 71 19Q76 25 75 31L46 33Q39 23 45 12Z" fill="#fffdf7" stroke-width="3"/>
+      <path d="M21 5l-6 10m16 -6l-6 10m16 -6l-6 10" stroke="#fff" stroke-width="4.5"/>
+      <path d="M-23 30Q17 35 74 28Q79 28 78 34Q77 43 53 44L-21 43Q-26 43 -23 30Z" fill="#fffdf7"/>
+      <path d="M-20 37L-9 37" stroke-width="2.5"/>
+    </g>
+  </defs>
+
+  <ellipse class="ground" cx="279" cy="359" rx="153" ry="9" fill="#211e2a" stroke="none"/>
+  <g stroke-width="3.3">
+    <path class="trail" d="M23 249C83 278 89 219 59 225C25 232 41 314 186 251M309 238C479 302 513 244 497 224C483 209 466 231 479 249Q504 276 540 256" stroke-dasharray="6 10"/>
+    <g transform="translate(144 76) rotate(12)"><use class="star" href="#glint" fill="#ffce53"/></g>
+    <g transform="translate(403 64) rotate(-8)"><use class="star late" href="#glint" fill="#a88bf9"/></g>
+    <g transform="translate(500 300) scale(.8) rotate(8)"><use class="star" href="#glint" fill="#ffce53"/></g>
+    <g transform="translate(36 160) scale(.52)"><use class="star late" href="#glint" fill="#1b1921"/></g>
+    <g transform="translate(376 36) scale(.4)"><use class="star" href="#glint" fill="#1b1921"/></g>
+    <g class="speed">
+      <path d="M152 138l-38 7m37 5-15 3M85 304l-34 2m25 11-11 1" />
+    </g>
+  </g>
+
+  <g class="back-leg">
+    <path d="M245 257Q230 326 166 293" stroke-width="19"/>
+    <g transform="translate(170 294) rotate(75) scale(.86)"><use href="#sneaker"/></g>
+  </g>
+  <g class="front-leg">
+    <path d="M305 260Q311 327 371 320" stroke-width="19"/>
+    <g transform="translate(365 318) rotate(-25)"><use href="#sneaker"/></g>
+  </g>
+
+  <g class="stride">
+    <g class="pencil-arm">
+      <path d="M201 174Q166 238 120 197" stroke-width="17"/>
+      <g transform="translate(119 193) rotate(-23)">
+        <path d="M-15 -94L0 -145L15 -94V84H-15Z" fill="#ffe5bf"/>
+        <path d="M-6 -125L0 -145L6 -125Z" fill="#1b1921"/>
+        <path d="M-15 -94Q-10 -102 -5 -94Q0 -102 5 -94Q10 -102 15 -94V77H-15Z" fill="#ffcf4b"/>
+        <path d="M-6 -92V69" stroke="#fff4b8" stroke-width="5"/>
+        <path d="M7 -91V70" stroke-width="2.8"/>
+        <path d="M-15 71H15V92Q15 101 7 101H-7Q-15 101 -15 92Z" fill="#ff978d"/>
+        <rect x="-16" y="66" width="32" height="15" rx="3" fill="#fffdf7"/>
+        <path d="M-9 72H5" stroke-width="2.4"/>
+        <path d="M25 -3 Q47 -4 42 13L35 25Q30 33 16 24Z" fill="white"/>
+        <path d="M-22 -13Q-14 -22 5 -16L11 -11Q28 -14 30 -1Q36 18 18 24Q6 29 -15 25Q-26 24 -22 14Q-31 10 -24 1Q-31 -6 -22 -13Z" fill="#fffdf7"/>
+        <path d="M-24 1Q-12 -3 -5 -1M-22 14Q-14 11 -7 12" stroke-width="3"/>
+        <path d="M25 -6Q12 -29 -3 -20Q-11 -15 -3 -6L8 0Q3 6 6 13" fill="#fffdf7" stroke-width="3.6"/>
+      </g>
+    </g>
+    <g class="thumb">
+      <path d="M353 160Q418 222 437 162" stroke-width="18"/>
+      <g transform="translate(439 154) rotate(20)">
+        <rect x="-17" y="3" width="37" height="16" rx="8" fill="#fffdf7"/>
+        <path d="M-15 6Q-39 -18 -14 -40Q-11 -43 -12 -60Q-10 -75 -1 -70Q11 -64 8 -40L26 -44Q40 -44 38 -32Q46 -24 39 -16Q45 -6 35 0Q34 10 17 10Z" fill="#fffdf7"/>
+        <path d="M38 -32L23 -29M39 -16L26 -15M35 0L23 0M-13 -36Q3 -34 4 -26Q5 -16 -12 -15M0 -18Q9 -12 6 -6" stroke-width="3"/>
+      </g>
+      <path class="rays" d="M483 80l11 -14m-1 27 19 -8m-14 23 19 1" stroke-width="4"/>
+    </g>
+
+    <g transform="rotate(-9 272 174)">
+      <!-- Violet binding and a sheet with a turned corner. -->
+      <rect x="176" y="73" width="181" height="205" rx="18" fill="#7857f6" stroke-width="5"/>
+      <path d="M188 89Q188 71 205 71H346Q360 71 360 86V249L343 270H205Q188 270 188 253Z" fill="#ded6ff"/>
+      <path d="M190 82Q190 66 206 66H349Q365 66 365 83V232L333 263H206Q190 263 190 247Z" fill="#fffefa" stroke-width="4.5"/>
+      <path d="M333 263V246Q333 232 346 232H365Z" fill="#c6b6ff"/>
+      <use href="#ring" x="217" y="84"/><use href="#ring" x="247" y="84"/>
+      <use href="#ring" x="277" y="84"/><use href="#ring" x="307" y="84"/><use href="#ring" x="337" y="84"/>
+      <g class="face">
+        <path d="M239 123Q245 115 253 118M306 118Q315 113 322 122" stroke-width="4.5"/>
+        <g class="eyes" stroke="none" fill="#1b1921">
+          <ellipse cx="252" cy="144" rx="10" ry="17"/>
+          <ellipse cx="309" cy="144" rx="10" ry="17"/>
+          <circle cx="256" cy="138" r="3.5" fill="white"/><circle cx="313" cy="138" r="3.5" fill="white"/>
+        </g>
+        <ellipse cx="226" cy="161" rx="12" ry="6" fill="#ffad9d" stroke="none"/>
+        <ellipse cx="335" cy="161" rx="12" ry="6" fill="#ffad9d" stroke="none"/>
+        <path d="M257 167Q280 176 305 165C301 201 265 203 257 167Z" fill="#1b1921"/>
+        <path d="M268 184Q280 174 294 184Q282 198 268 184Z" stroke="none" fill="#fe938c"/>
+      </g>
+      <g stroke-width="3.3">
+        <rect x="215" y="200" width="18" height="18" rx="5" fill="#ccbaff"/>
+        <rect x="215" y="230" width="18" height="18" rx="5" fill="#ccbaff"/>
+        <path d="M220 207l6 5 12 -14"/><path class="last-check" pathLength="1" d="M220 237l6 5 12 -14"/>
+        <path d="M249 209h86M249 239h56" stroke-width="5.5"/>
+      </g>
+    </g>
+  </g>
+</svg>
