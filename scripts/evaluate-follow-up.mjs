@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { FollowUpError, generateFollowUp } from "../lib/follow-up-model.ts";
 import { completionBody, startProvider } from "../tests/provider-fixture.mjs";
 
@@ -44,15 +44,35 @@ export async function evaluateFollowUps(draftFor = generateFollowUp, log = conso
   let eligibleItems = 0;
 
   for (const { name, items } of cases) {
-    const eligible = items.filter(({ owner, due }) => owner === null || due === null).length;
+    const remaining = new Set(items
+      .filter(({ owner, due }) => owner === null || due === null)
+      .map(({ id }) => id));
+    const eligible = remaining.size;
     eligibleItems += eligible;
     if (eligible > 0) modelCases += 1;
     const started = performance.now();
 
     try {
-      const { questions, source } = await draftFor(items);
+      // Keep the reference checklist independent, even if the adapter mutates its input.
+      const { questions, source, items: recap } = await draftFor(structuredClone(items));
+      const expectedSource = eligible === 0 ? "checklist" : undefined;
+      if (source !== expectedSource) {
+        throw new FollowUpError("The draft source did not match the checklist's missing details.");
+      }
+      if (!isDeepStrictEqual(recap, items)) {
+        throw new FollowUpError("The recap did not preserve the original checklist.");
+      }
+      if (!Array.isArray(questions)) {
+        throw new FollowUpError("The draft did not include a question list.");
+      }
+      for (const { itemId } of questions) {
+        if (!remaining.delete(itemId)) {
+          throw new FollowUpError("A question cited an unknown, complete, or repeated item.");
+        }
+      }
+
       accepted += 1;
-      if (eligible > 0 && source !== "checklist") {
+      if (eligible > 0) {
         modelAccepted += 1;
         if (questions.length > 0) modelCasesWithQuestions += 1;
       }
@@ -70,7 +90,7 @@ export async function evaluateFollowUps(draftFor = generateFollowUp, log = conso
   log(`Accepted model drafts  ${modelAccepted}/${modelCases}`);
   log(`Model cases with a clarification question  ${modelCasesWithQuestions}/${modelCases}`);
   log(`Eligible item coverage across all cases  ${citedItems}/${eligibleItems}`);
-  log("Acceptance checks output structure and valid item citations. Coverage counts cited items. Neither measures writing quality or question relevance.");
+  log("Acceptance checks routing, recap fidelity and valid citations. Coverage counts distinct eligible items in accepted drafts. Review question relevance and wording separately.");
   if (modelCasesWithQuestions !== modelCases) {
     log("Coverage check failed: every model case needs at least one clarification question.");
   }

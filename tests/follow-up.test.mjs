@@ -22,13 +22,18 @@ test("a complete checklist produces a draft without a provider", async (t) => {
   assert.deepEqual(draft.items, items);
 });
 
+function sampleDraft(items) {
+  const eligible = items.find(({ owner, due }) => owner === null || due === null);
+  if (!eligible) return { source: "checklist", items, questions: [] };
+  return { items, questions: [{ itemId: eligible.id, question: "Can we clarify this action?" }] };
+}
+
 test("the evaluation accepts partial item coverage but rejects an empty model draft for any case", async () => {
   const lines = [];
-  const evaluate = (leaveMissingOwnerUnanswered) => evaluateFollowUps(async (items) => {
-    const eligible = items.find(({ owner, due }) => owner === null || due === null);
-    if (!eligible) return generateFollowUp(items);
-    const skip = leaveMissingOwnerUnanswered && items.length === 1;
-    return { questions: skip ? [] : [{ itemId: eligible.id, question: "Can we clarify this action?" }] };
+  const evaluate = (leaveMissingOwnerUnanswered) => evaluateFollowUps((items) => {
+    const draft = sampleDraft(items);
+    if (leaveMissingOwnerUnanswered && items.length === 1) draft.questions = [];
+    return draft;
   }, (line) => lines.push(line));
 
   assert.equal(await evaluate(false), true);
@@ -38,6 +43,53 @@ test("the evaluation accepts partial item coverage but rejects an empty model dr
   assert.equal(await evaluate(true), false);
   assert.ok(lines.includes("Accepted model drafts  3/3"));
   assert.ok(lines.includes("Model cases with a clarification question  2/3"));
+});
+
+test("the evaluation independently checks routing, recap fidelity and citations", async (t) => {
+  const regressions = [
+    ["complete checklist sent to model", (draft) => { delete draft.source; }],
+    ["model case routed locally", (draft) => { draft.source = "checklist"; }],
+    ["altered input and recap", (draft) => { draft.items[0].title = "synthetic canary"; }],
+    ["missing recap item", (draft) => { draft.items = draft.items.slice(1); }],
+    ["missing question list", (draft) => { delete draft.questions; }],
+    ["duplicate citation", (draft) => {
+      if (draft.questions.length) draft.questions.push(draft.questions[0]);
+    }],
+    ["unknown citation", (draft) => {
+      if (draft.questions.length) draft.questions[0].itemId = "synthetic canary";
+    }],
+    ["complete item cited", (draft) => {
+      const complete = draft.items.find(({ owner, due }) => owner && due);
+      if (complete && draft.questions.length) draft.questions[0].itemId = complete.id;
+    }],
+  ];
+
+  for (const [name, change] of regressions) {
+    await t.test(name, async () => {
+      const lines = [];
+      const passed = await evaluateFollowUps((items) => {
+        const draft = sampleDraft(items);
+        change(draft);
+        return draft;
+      }, (line) => lines.push(line));
+      assert.equal(passed, false);
+      assert.ok(lines.some((line) => line.includes("rejected")));
+      assert.doesNotMatch(lines.join("\n"), /synthetic canary/);
+    });
+  }
+});
+
+test("coverage excludes an entire draft if even one citation is invalid", async () => {
+  const lines = [];
+  const passed = await evaluateFollowUps((items) => {
+    const draft = sampleDraft(items);
+    if (items.length === 3) draft.questions.push({ itemId: "unknown", question: "Who owns this?" });
+    return draft;
+  }, (line) => lines.push(line.trim()));
+
+  assert.equal(passed, false);
+  assert.ok(lines.includes("Accepted drafts  3/4"));
+  assert.ok(lines.includes("Eligible item coverage across all cases  2/5"));
 });
 
 test("a stale worker cannot overwrite the recovered job", async (t) => {
