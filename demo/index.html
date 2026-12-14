@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Turn meeting notes into a checklist you can trace back to the source. Try local extraction and review an example follow-up.">
+  <meta name="description" content="Paste meeting notes or try six examples. Find tasks, check owners and deadlines, then copy your follow-up. Everything runs in your browser.">
   <meta name="theme-color" content="#fcfbf8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Meeting Follow-up · Action Item Extractor</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
@@ -38,12 +38,14 @@
         <h1>From notes to<br><span>action items.<svg viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true">
           <path d="M5 14Q120 -1 293 9Q236 7 172 13" pathLength="1"/>
         </svg></span></h1>
-        <p>Pick a sample meeting, review tasks and deadlines, then copy a follow-up to share with your team.</p>
+        <p>Paste your meeting notes or try an example. Check who’s doing what, fill in missing deadlines and share a follow-up.</p>
         <div class="hero-actions">
-          <button class="button button-primary" id="extract-button" type="button">Review checklist
+          <button class="button button-primary" id="write-notes" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg>Use my notes
+          </button>
+          <button id="explore" type="button">Try an example
             <svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg>
           </button>
-          <span class="privacy-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Runs in your browser</span>
         </div>
       </div>
       <div class="intro-art">
@@ -59,85 +61,139 @@
     <section id="overview" aria-labelledby="overview-heading">
       <div class="section-heading">
         <h2 id="overview-heading">Meeting overview</h2>
-        <fieldset class="sample-control">
-          <legend class="sr-only">Choose a sample transcript</legend>
-          <div class="sample-options" id="sample-picker"></div>
-        </fieldset>
+        <div class="mode-picker" role="group" aria-label="Note source">
+          <button type="button" id="examples" aria-pressed="true" aria-controls="example-list">Examples</button>
+          <button type="button" id="custom" aria-pressed="false" aria-controls="editor">My notes</button>
+        </div>
       </div>
-      <div class="metrics" role="group" aria-label="Jump to checklist details">
-        <button type="button" class="metric" data-jump="tasks">
-          <span>Action items</span><strong id="metric-tasks">0</strong>
-          <svg viewBox="0 0 80 80" aria-hidden="true">
-            <g transform="rotate(10 40 40)"><rect x="17" y="15" width="45" height="55" rx="8" fill="#9277fa"/>
-            <rect x="21" y="15" width="45" height="51" rx="7" fill="#fffdf8"/>
-            <rect x="33" y="9" width="21" height="11" rx="4" fill="#b09bff"/>
-            <path d="M29 33l3 3 6-7m-9 16 3 3 6-7m-9 16 3 3 6-7m6-20h13M44 45h13M44 57h9"/></g>
-          </svg>
-        </button>
-        <button type="button" class="metric" data-jump="owner">
-          <span>With an owner</span><strong id="metric-owners">0</strong>
-          <svg viewBox="0 0 80 80" aria-hidden="true">
-            <g transform="rotate(-9 40 40)"><path d="M40 43Q68 39 71 60Q71 65 65 65H40Z" fill="#fffdf8"/>
-              <circle cx="53" cy="31" r="13" fill="#fffdf8"/>
-              <path d="M9 61C9 35 54 35 54 61Q54 66 49 66H14Q9 66 9 61Z" fill="#72d5ac"/>
-              <circle cx="31" cy="27" r="15" fill="#72d5ac"/><path d="M25 25v3m11-3v3m-8 5q3 3 6 0"/></g>
-          </svg>
-        </button>
-        <button type="button" class="metric" data-jump="due">
-          <span>With a deadline</span><strong id="metric-deadlines">0</strong>
-          <svg viewBox="0 0 80 80" aria-hidden="true">
-            <g transform="rotate(9 40 40)"><rect x="11" y="16" width="57" height="52" rx="9" fill="#fffdf8"/>
-              <path d="M11 33V24Q11 16 20 16H59Q68 16 68 24V33Z" fill="#ff9286"/>
-              <path d="M24 10v12m31-12v12m-32 21h4m10 0h4m10 0h4m-32 12h4m10 0h4"/>
-              <circle cx="54" cy="55" r="6" fill="#ff9286"/></g>
-          </svg>
-        </button>
-        <button type="button" class="metric" data-jump="details">
-          <span>Need details</span><strong id="metric-needs-detail">0</strong>
-          <svg viewBox="0 0 80 80" aria-hidden="true">
-            <g transform="rotate(-10 40 40)"><path d="M31 57L14 68l4-19Q8 40 12 27C18 6 60 3 68 28Q76 56 41 58Z" fill="#ffce53"/>
-            <path d="M34 28C34 18 49 18 49 27Q49 31 43 34Q39 36 39 40" stroke-width="4.3"/>
-            <circle cx="39" cy="48" r="2.7" fill="currentColor" stroke="none"/></g>
-          </svg>
-        </button>
-      </div>
-      <div class="workspace">
-        <section class="panel source-panel" aria-labelledby="sample-heading">
+      <fieldset class="sample-control" id="example-list">
+        <legend class="sr-only">Choose a sample transcript</legend>
+        <div class="sample-options" id="sample-picker"></div>
+      </fieldset>
+      <div class="workspace" id="editor" hidden>
+        <section class="panel composer" aria-labelledby="composer-heading">
           <div class="panel-heading">
-            <h2 id="sample-heading">Meeting notes</h2>
-            <p id="sample-name"></p>
+            <h2 id="composer-heading"><label for="own-notes">Write or paste notes</label></h2>
+            <button type="button" class="text-action" id="clear-notes">Clear</button>
           </div>
-          <div class="transcript">
-            <p class="sr-only" id="transcript-label">Original transcript</p>
-            <pre id="source-notes" tabindex="0" aria-labelledby="transcript-label"></pre>
+          <p class="privacy-note" id="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Processed in this tab. Reloading clears your notes.</p>
+          <textarea id="own-notes" rows="6" spellcheck="false" autocomplete="off" aria-describedby="privacy note-length note-error" placeholder="Try a line in English…&#10;Maya will send the proposal by Friday."></textarea>
+          <div class="editor-info">
+            <p id="note-error" role="alert"></p>
+            <span id="note-length"></span>
+          </div>
+          <div class="insertions" role="group" aria-label="Insert an example line">
+            <span>Add a line</span>
+            <button type="button" data-line="Maya will send the proposal by Friday.">Assignment</button>
+            <button type="button" data-line="[09:15] Alex: I’ll review the contract.">Speaker</button>
+            <button type="button" data-line="TODO: Schedule the kickoff by Monday.">To-do</button>
+          </div>
+          <div class="editor-actions">
+            <button class="button button-primary" id="extract-button" type="button">Review tasks</button>
+            <button class="text-action" id="cancel-edit" type="button" hidden>Cancel edits</button>
           </div>
         </section>
+        <section class="panel preview" id="preview" tabindex="-1" aria-labelledby="preview-heading">
+          <div class="panel-heading">
+            <h2 id="preview-heading">Live preview</h2>
+            <span class="task-count" id="preview-count" role="status"></span>
+          </div>
+          <div id="preview-empty">
+            <svg viewBox="0 0 108 90" aria-hidden="true" fill="none" stroke="#262139" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+              <g transform="rotate(-8 52 45)"><rect x="20" y="14" width="59" height="67" rx="10" fill="#ad9afc"/>
+              <rect x="25" y="10" width="59" height="67" rx="10" fill="#fffdf8"/>
+              <rect x="43" y="5" width="23" height="12" rx="4" fill="#ffce53"/>
+              <path d="m35 33 4 4 7-9m-11 20 4 4 7-9m7-10h18m-18 15h13M35 64h21"/></g>
+              <circle cx="77" cy="61" r="15" fill="#abebd2"/><path d="m87 72 11 11M70 61l5 5 8-10"/>
+            </svg>
+            <p id="preview-hint"></p>
+          </div>
+          <p id="preview-help" hidden>Select a task to highlight its source in your notes.</p>
+          <ul id="suggestions" aria-label="Suggested actions" hidden></ul>
+          <p id="limit-warning" role="status"></p>
+        </section>
+      </div>
+      <div id="results">
+        <div class="metrics" role="group" aria-label="Jump to checklist details">
+          <button type="button" class="metric" data-jump="tasks">
+            <span>Action items</span><strong id="metric-tasks">0</strong>
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <g transform="rotate(10 40 40)"><rect x="17" y="15" width="45" height="55" rx="8" fill="#9277fa"/>
+              <rect x="21" y="15" width="45" height="51" rx="7" fill="#fffdf8"/>
+              <rect x="33" y="9" width="21" height="11" rx="4" fill="#b09bff"/>
+              <path d="M29 33l3 3 6-7m-9 16 3 3 6-7m-9 16 3 3 6-7m6-20h13M44 45h13M44 57h9"/></g>
+            </svg>
+          </button>
+          <button type="button" class="metric" data-jump="owner">
+            <span>With an owner</span><strong id="metric-owners">0</strong>
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <g transform="rotate(-9 40 40)"><path d="M40 43Q68 39 71 60Q71 65 65 65H40Z" fill="#fffdf8"/>
+                <circle cx="53" cy="31" r="13" fill="#fffdf8"/>
+                <path d="M9 61C9 35 54 35 54 61Q54 66 49 66H14Q9 66 9 61Z" fill="#72d5ac"/>
+                <circle cx="31" cy="27" r="15" fill="#72d5ac"/><path d="M25 25v3m11-3v3m-8 5q3 3 6 0"/></g>
+            </svg>
+          </button>
+          <button type="button" class="metric" data-jump="due">
+            <span>With a deadline</span><strong id="metric-deadlines">0</strong>
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <g transform="rotate(9 40 40)"><rect x="11" y="16" width="57" height="52" rx="9" fill="#fffdf8"/>
+                <path d="M11 33V24Q11 16 20 16H59Q68 16 68 24V33Z" fill="#ff9286"/>
+                <path d="M24 10v12m31-12v12m-32 21h4m10 0h4m10 0h4m-32 12h4m10 0h4"/>
+                <circle cx="54" cy="55" r="6" fill="#ff9286"/></g>
+            </svg>
+          </button>
+          <button type="button" class="metric" data-jump="details">
+            <span>Need details</span><strong id="metric-needs-detail">0</strong>
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <g transform="rotate(-10 40 40)"><path d="M31 57L14 68l4-19Q8 40 12 27C18 6 60 3 68 28Q76 56 41 58Z" fill="#ffce53"/>
+              <path d="M34 28C34 18 49 18 49 27Q49 31 43 34Q39 36 39 40" stroke-width="4.3"/>
+              <circle cx="39" cy="48" r="2.7" fill="currentColor" stroke="none"/></g>
+            </svg>
+          </button>
+        </div>
+        <div class="workspace">
+          <section class="panel source-panel" aria-labelledby="sample-heading">
+            <div class="panel-heading">
+              <h2 id="sample-heading">Meeting notes</h2>
+              <p id="sample-name"></p>
+            </div>
+            <p id="case-tip"></p>
+            <div class="transcript">
+              <p class="sr-only" id="transcript-label">Original transcript</p>
+              <pre id="source-notes" tabindex="0" aria-labelledby="transcript-label"></pre>
+            </div>
+            <div class="source-actions">
+              <button type="button" class="text-action" id="edit-source">Edit a copy</button>
+              <a href="#review" class="text-action">Review checklist ↓</a>
+            </div>
+          </section>
 
-        <section class="panel coverage-panel" aria-labelledby="coverage-heading">
-          <div class="panel-heading">
-            <h2 id="coverage-heading">Task coverage</h2>
-            <p>Select a row to review the matching task.</p>
-          </div>
-          <div class="chart">
-            <button type="button" class="chart-row owners-row" id="chart-owners">
-              <span class="bar-label">Owner assigned</span>
-              <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
-              <span class="bar-value">0 / 0</span>
-            </button>
-            <button type="button" class="chart-row deadlines-row" id="chart-deadlines">
-              <span class="bar-label">Deadline set</span>
-              <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
-              <span class="bar-value">0 / 0</span>
-            </button>
-            <button type="button" class="chart-row source-row" id="chart-source">
-              <span class="bar-label">Source linked</span>
-              <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
-              <span class="bar-value">0 / 0</span>
-            </button>
-          </div>
-          <p id="chart-summary" class="chart-summary"></p>
-          <p id="insights-status" class="sr-only" role="status"></p>
-        </section>
+          <section class="panel coverage-panel" aria-labelledby="coverage-heading">
+            <div class="panel-heading">
+              <h2 id="coverage-heading">Task coverage</h2>
+              <p>Select a row to review the matching task.</p>
+            </div>
+            <div class="chart">
+              <button type="button" class="chart-row owners-row" id="chart-owners">
+                <span class="bar-label">Owner assigned</span>
+                <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
+                <span class="bar-value">0 / 0</span>
+              </button>
+              <button type="button" class="chart-row deadlines-row" id="chart-deadlines">
+                <span class="bar-label">Deadline set</span>
+                <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
+                <span class="bar-value">0 / 0</span>
+              </button>
+              <button type="button" class="chart-row source-row" id="chart-source">
+                <span class="bar-label">Source linked</span>
+                <span class="bar-track" aria-hidden="true"><span class="bar-fill"></span></span>
+                <span class="bar-value">0 / 0</span>
+              </button>
+            </div>
+            <p id="chart-summary" class="chart-summary"></p>
+            <p id="insights-status" class="sr-only" role="status"></p>
+          </section>
+        </div>
       </div>
     </section>
 
@@ -158,7 +214,7 @@
           </div>
           <p>Check the source quotes and edit, add, or remove tasks before saving.</p>
         </div>
-        <form id="review-form" novalidate>
+        <form id="review-form" autocomplete="off" novalidate>
           <p class="review-errors" id="review-errors" role="alert" hidden></p>
           <div class="review-tasks" id="review-tasks"></div>
           <div class="review-actions">
@@ -174,7 +230,7 @@
       <div class="follow-up-header">
         <div>
           <h2 id="follow-up-heading" tabindex="-1">Follow-up draft</h2>
-          <p>AI sample from Gemma 4 E4B with your reviewed checklist.</p>
+          <p id="draft-origin"></p>
         </div>
         <button class="button button-secondary" id="copy-draft" type="button">Copy draft</button>
       </div>
@@ -196,7 +252,15 @@
       <p id="copy-status" class="status" role="status"></p>
     </section>
 
-    <footer class="footer"><p>Sample workspace · Your changes stay in this tab.</p></footer>
+    <dialog id="confirm-change" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-detail"></p>
+      <div class="editor-actions">
+        <button type="button" id="keep" class="button button-secondary" autofocus>Cancel</button>
+        <button type="button" id="replace" class="button button-primary"></button>
+      </div>
+    </dialog>
+    <footer class="footer"><p>Your notes and edits stay in this tab. Refreshing clears them.</p></footer>
   </main>
 </body>
 </html>

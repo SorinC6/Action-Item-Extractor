@@ -359,8 +359,8 @@ function* localItems(text: string, withQuotes: boolean) {
   }
 }
 
-function quoteFromSource(rawBlock: string, start: number, end: number, contentOffset: number) {
-  if (rawBlock.length <= SHORT_QUOTE_LENGTH) return rawBlock;
+function quoteRange(rawBlock: string, start: number, end: number, contentOffset: number) {
+  if (rawBlock.length <= SHORT_QUOTE_LENGTH) return { from: 0, to: rawBlock.length };
 
   const trimmedStart = rawBlock.trimStart();
   const rawContent = trimmedStart.replace(listMarker, "");
@@ -376,16 +376,23 @@ function quoteFromSource(rawBlock: string, start: number, end: number, contentOf
     return rawPrefixLength + normalizedOffset + reduction;
   }
 
-  return rawBlock.slice(start === 0 ? 0 : rawOffset(start), rawOffset(end));
+  return { from: start === 0 ? 0 : rawOffset(start), to: rawOffset(end) };
 }
 
 export function extractLocalItems(text: string): ExtractedItem[] {
   return Array.from(localItems(text, false), ({ item }) => item);
 }
 
+// Keep exact offsets for editor selection, even if the same words also occur
+// in a quoted email, completed task or code block earlier in the transcript.
+export function previewWithOffsets(text: string) {
+  return Array.from(localItems(text, true), ({ item, block, start, end, contentOffset }) => {
+    const { from, to } = quoteRange(text.slice(block.start, block.end), start, end, contentOffset);
+    const sourceStart = block.start + from;
+    return { ...item, sourceStart, sourceQuote: text.slice(sourceStart, block.start + to) };
+  });
+}
+
 export function previewLocalItems(text: string): SuggestedItem[] {
-  return Array.from(localItems(text, true), ({ item, block, start, end, contentOffset }) => ({
-    ...item,
-    sourceQuote: quoteFromSource(text.slice(block.start, block.end), start, end, contentOffset),
-  }));
+  return previewWithOffsets(text).map(({ title, owner, due, sourceQuote }) => ({ title, owner, due, sourceQuote }));
 }
