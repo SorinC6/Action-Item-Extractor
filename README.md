@@ -40,6 +40,8 @@ SQLite uses `data/action-items.sqlite` by default. If you set `DATABASE_PATH`, u
 - **Draft.** An explicit request adds a job to the SQLite queue. The worker validates the model's JSON and requires at least one question when an owner or deadline is missing. Every question must cite a different open item with incomplete details. The recap uses saved checklist fields.
 - **Recover.** Jobs can survive a restart and an expired lease can be reclaimed. Temporary failures get up to three attempts with backoff and a 15-second timeout per attempt. A failed regeneration keeps the previous successful draft.
 
+Completing or reopening a task stops pending drafts for that meeting. The worker skips queued attempts and discards late results. A request already in flight may still reach the provider. Request a new draft to use the updated checklist.
+
 The original `POST /notes/extract` endpoint also supports direct extraction and save for API clients.
 
 ## Verify the app and model
