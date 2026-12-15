@@ -144,9 +144,22 @@ export function saveReviewedNote(reviewId: string, text: string, items: Extracte
 }
 
 export function setItemDone(id: string, done: boolean): ActionItem | undefined {
-  const row = getDatabase().prepare(`
-    UPDATE action_items SET done = ? WHERE id = ?
-    RETURNING id, title, owner, due, done
-  `).get(done ? 1 : 0, id) as ItemRow | undefined;
-  return row ? toItem(row) : undefined;
+  return writeTransaction((db) => {
+    const row = db.prepare(`
+      SELECT note_id, id, title, owner, due, done FROM action_items WHERE id = ?
+    `).get(id) as (ItemRow & { note_id: string }) | undefined;
+    if (!row) return undefined;
+    const item = toItem(row);
+    if (item.done === done) return item;
+
+    db.prepare("UPDATE action_items SET done = ? WHERE id = ?").run(done ? 1 : 0, id);
+    // Revoke the old snapshot and lease in the same commit, keeping the last successful draft.
+    db.prepare(`
+      UPDATE follow_up_jobs
+      SET status = 'failed', snapshot = '[]', updated_at = ?, error = ?,
+          lease_until = NULL, lease_token = NULL
+      WHERE note_id = ? AND status IN ('queued', 'running')
+    `).run(Date.now(), "Drafting stopped because the checklist changed.", row.note_id);
+    return { ...item, done };
+  });
 }
