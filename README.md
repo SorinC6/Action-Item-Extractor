@@ -65,7 +65,9 @@ npm run eval:follow-up
 
 The evaluation expects a local draft for the complete checklist and a model draft for each of the three cases with missing details. It compares every recap against the original checklist, including task order, owners and deadlines. A question that cites an unknown, fully specified or repeated item rejects the entire draft. Rejected drafts contribute zero to coverage.
 
-The report shows latency and how many distinct tasks received a clarification question. Each model case needs at least one valid question to pass. For example, asking about one of three incomplete tasks passes that case with 1/3 coverage. Review the wording and relevance of each question separately.
+The report shows latency and how many distinct tasks received a clarification question. The worker and evaluator check that each question fits on one line, contains at least one letter and ends in a question mark. The length after trimming must be 4–200 characters. One malformed question disqualifies the whole draft, even if it cites a valid task.
+
+Each model case needs at least one valid question to pass. For example, asking about one of three incomplete tasks passes that case with 1/3 coverage. Review the wording and relevance of each question separately.
 
 To check the same workflow with scripted responses from a local fixture, run `node scripts/evaluate-follow-up.mjs --fixture`. This needs no provider configuration and exercises the adapter and coverage check without measuring live model quality or latency.
 
