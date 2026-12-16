@@ -79,6 +79,32 @@ test("the evaluation independently checks routing, recap fidelity and citations"
   }
 });
 
+test("a valid citation without a usable question earns no coverage for the draft", async (t) => {
+  const invalid = [
+    ["missing text", undefined],
+    ["blank text", "    "],
+    ["punctuation only", "????"],
+    ["statement", "Synthetic canary."],
+    ["multiple lines", "Synthetic canary\nWhen is this due?"],
+    ["too long", "a".repeat(200) + "?"],
+  ];
+  for (const [name, question] of invalid) {
+    await t.test(name, async () => {
+      const lines = [];
+      const passed = await evaluateFollowUps((items) => {
+        const draft = sampleDraft(items);
+        if (items.length === 3) draft.questions.push({ itemId: items[1].id, question });
+        return draft;
+      }, (line) => lines.push(line.trim()));
+
+      assert.equal(passed, false);
+      assert.ok(lines.includes("Accepted model drafts  2/3"));
+      assert.ok(lines.includes("Eligible item coverage across all cases  2/5"));
+      assert.doesNotMatch(lines.join("\n"), /synthetic canary/i);
+    });
+  }
+});
+
 test("coverage excludes an entire draft if even one citation is invalid", async () => {
   const lines = [];
   const passed = await evaluateFollowUps((items) => {
@@ -230,4 +256,14 @@ test("production app and worker handle retries, verified citations and private n
   assert.match(emptyDraftFailure.error, /did not ask a question/);
   assert.deepEqual(emptyDraftFailure.draft, result.draft);
   assert.equal(provider.requests.length, 4);
+
+  const punctuation = { ...good, questions: [{ itemId: open.id, question: "????" }] };
+  provider.reply({ body: completionBody(JSON.stringify(punctuation)) });
+  const { followUp: refresh } = await request(path, 202, queueOptions);
+  const invalidText = await eventually(path, (job) =>
+    job.id === refresh.id && (job.status === "ready" || job.status === "failed"));
+  assert.equal(invalidText.status, "failed");
+  assert.equal(invalidText.attempts, 1);
+  assert.match(invalidText.error, /invalid follow-up draft/);
+  assert.deepEqual(invalidText.draft, result.draft);
 });

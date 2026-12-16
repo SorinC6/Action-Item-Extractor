@@ -1,7 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { FollowUpError, generateFollowUp } from "../lib/follow-up-model.ts";
+import { FollowUpError, followUpQuestionsSchema, generateFollowUp } from "../lib/follow-up-model.ts";
 import { completionBody, startProvider } from "../tests/provider-fixture.mjs";
 
 const cases = [
@@ -62,8 +62,8 @@ export async function evaluateFollowUps(draftFor = generateFollowUp, log = conso
       if (!isDeepStrictEqual(recap, items)) {
         throw new FollowUpError("The recap did not preserve the original checklist.");
       }
-      if (!Array.isArray(questions)) {
-        throw new FollowUpError("The draft did not include a question list.");
+      if (!followUpQuestionsSchema.safeParse(questions).success) {
+        throw new FollowUpError("The list of clarification questions was missing or malformed.");
       }
       for (const { itemId } of questions) {
         if (!remaining.delete(itemId)) {
@@ -90,7 +90,7 @@ export async function evaluateFollowUps(draftFor = generateFollowUp, log = conso
   log(`Accepted model drafts  ${modelAccepted}/${modelCases}`);
   log(`Model cases with a clarification question  ${modelCasesWithQuestions}/${modelCases}`);
   log(`Eligible item coverage across all cases  ${citedItems}/${eligibleItems}`);
-  log("Acceptance checks routing, recap fidelity and valid citations. Coverage counts distinct eligible items in accepted drafts. Review question relevance and wording separately.");
+  log("Acceptance checks routing, recap fidelity, question format and citations. Coverage counts distinct eligible items in accepted drafts. Review question relevance and wording separately.");
   if (modelCasesWithQuestions !== modelCases) {
     log("Coverage check failed: every model case needs at least one clarification question.");
   }

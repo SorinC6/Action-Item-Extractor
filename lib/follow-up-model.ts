@@ -11,13 +11,16 @@ const responseSchema = z.object({
     message: z.object({ content: z.string() }),
   })).min(1),
 });
+
+export const followUpQuestionsSchema = z.array(z.strictObject({
+  itemId: z.string().uuid(),
+  question: z.string().trim().min(4).max(200).regex(/^.+\?$/).regex(/\p{L}/u),
+})).max(6);
+
 const modelDraftSchema = z.strictObject({
   subject: z.string().trim().min(1).max(100).regex(/^[^\r\n]+$/),
   introduction: z.string().trim().min(1).max(360),
-  questions: z.array(z.strictObject({
-    itemId: z.string().uuid(),
-    question: z.string().trim().min(4).max(200).regex(/^[^\r\n]+\?$/),
-  })).max(6),
+  questions: followUpQuestionsSchema,
 });
 
 const instruction = [
